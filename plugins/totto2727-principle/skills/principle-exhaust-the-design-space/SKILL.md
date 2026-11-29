@@ -1,11 +1,13 @@
 ---
 name: principle-exhaust-the-design-space
-description: "Choose between reusing an existing dependency or proven design and prototyping alternatives when neither fits."
+description: "Compare design options using existing dependencies and reference implementations. Prototype only to resolve a trade-off that would change the choice."
 disable-model-invocation: true
 ---
 
 # Exhaust the Design Space
 
-Check the project's installed dependencies first. If none covers the requirement, prefer a mature, maintained library over a custom implementation unless a concrete constraint rules it out. Before prototyping, look at how mature products solve the same problem. Compare alternatives when no precedent satisfies the requirements.
+Check the project's installed dependencies first, then look for reference implementations in mature products or maintained libraries. Even when one fits, present two or three viable options if they offer different trade-offs. Do not invent a weak alternative when only one meets the requirements.
 
-It also applies to product design decisions where user experience depends on feel, not logic.
+For each option, link to the relevant implementation or example when available, explain what would carry over to this project, and name the trade-off. Recommend one and say which constraint would change the recommendation. Prefer reuse to reimplementation unless a concrete requirement rules it out.
+
+Comparing proposals does not require building all of them. Prototype only what the references cannot settle, such as how an interaction feels in use.
