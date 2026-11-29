@@ -4,11 +4,15 @@ import { defineConfig } from "vite-plus";
 const auditScripts = "plugins/totto2727-documentation/skills/audit-english-docs/scripts";
 
 // Only these four suites run through Vitest. Statechart and watch-pr use their native runners.
+const auditVitestFiles = ["catalog", "evaluate", "history-corpus", "ste"].map(
+  (name) => `${auditScripts}/${name}.test.mjs`,
+);
+
 type Override = NonNullable<typeof preset.overrides>[number];
 
 const scopeVitest = (override: Override): Override => {
-  if (override.plugins.includes("vitest") && override.files.includes("**/*.test.ts")) {
-    return { ...override, files: [`${auditScripts}/*.test.mjs`] };
+  if (override.plugins?.includes("vitest") === true && override.files.includes("**/*.test.ts")) {
+    return { ...override, files: auditVitestFiles };
   }
   return override;
 };
@@ -26,7 +30,7 @@ export default defineConfig({
     ...preset,
     env: { node: true },
     overrides: [
-      ...preset.overrides.map(scopeVitest),
+      ...(preset.overrides ?? []).map((override) => scopeVitest(override)),
       {
         // Node.js 22 and later run these distributed JavaScript files directly.
         files: [`${auditScripts}/*.mjs`],
