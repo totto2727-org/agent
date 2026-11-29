@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/216686458c0c6752e441b50ac228e219a6e753df/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/f432f5d6c7cef7dbeca80cee11477f9ced669193/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -73,7 +73,7 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 
 ### `totto2727-documentation` (2)
 
-- [technical-writing](../plugins/totto2727-documentation/skills/technical-writing/SKILL.md): Apply the ASD-STE100 Issue 9 baseline and an explicit exception policy to English developer prose. Route artifact-specific rules, templates, and reviews to [write-readme](../plugins/totto2727-documentation/skills/write-readme/SKILL.md) (including executable MoonBit READMEs), [write-agents-md](../plugins/totto2727-documentation/skills/write-agents-md/SKILL.md), [write-adr](../plugins/totto2727-documentation/skills/write-adr/SKILL.md), or [write-skill](../plugins/totto2727-documentation/skills/write-skill/SKILL.md). All four use `technical-writing` as their common baseline. The last combines authoring with the former `review-skill` assessments. The first three replace the shared repository-document outline. Delegate mechanical checks to `audit-english-docs` rather than duplicating them in the writing workflow.
+- [technical-writing](../plugins/totto2727-documentation/skills/technical-writing/SKILL.md): Apply the ASD-STE100 Issue 9 baseline and an explicit exception policy to English developer prose. Route artifact-specific rules, templates, and reviews to [write-readme](../plugins/totto2727-documentation/skills/write-readme/SKILL.md) (including executable MoonBit READMEs), [write-agents-md](../plugins/totto2727-documentation/skills/write-agents-md/SKILL.md), [write-adr](../plugins/totto2727-documentation/skills/write-adr/SKILL.md), or [write-skill](../plugins/totto2727-documentation/skills/write-skill/SKILL.md). All four use `technical-writing` as their common baseline. The last combines authoring with the former `review-skill` assessments. Use bullets for parallel rules instead of line breaks and numbers for ordered procedures. The first three document skills carry the [strict pre-simplification templates](https://github.com/totto2727-org/agent/tree/142e362be727201bbaff5ed05482842a9850898f/plugins/totto2727-coding/skills/share-artifact), with updated attribution links. Delegate mechanical checks to `audit-english-docs` rather than duplicating them in the writing workflow.
 - No substantive change: `unslop`, including its original rule IDs and gaps.
 
 ### Not distributed (1)
@@ -103,7 +103,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=216686458c0c6752e441b50ac228e219a6e753df
+reviewed=f432f5d6c7cef7dbeca80cee11477f9ced669193
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
