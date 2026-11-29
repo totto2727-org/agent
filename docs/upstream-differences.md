@@ -8,7 +8,7 @@
 
 ## Retained differences
 
-Retired upstream skill: `typescript-best-practices`. Its TypeScript rule dictionary overlaps the workspace lint preset and the cross-language type-system principle. Neither the dictionary nor a renamed copy is distributed. Of the 59 imported skills, the other 58 retain their upstream names and MIT notices.
+Retired upstream skill: `typescript-best-practices`. The TypeScript-specific entry point and its `.ts`/`.tsx` path rules are not distributed. Its 16 review topics are adapted in `domain-type-modeling` without that file filter. Of the 59 imported skills, the other 58 retain their upstream names and MIT notices.
 
 | Area                    | Local choice and operational effect                                                                                                                                                                                                                                                                                                  |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/26a3052e941bf92e1187c2754f566f1a06d2a6cf/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 23 have substantive adaptations, one adds only a source link, and 34 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/ed296337f6a247db73b6b7bc8dd5ce837a21b327/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 23 have substantive adaptations, one adds only a source link, and 34 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -33,7 +33,7 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 - [principle-exhaust-the-design-space](../plugins/totto2727-principle/skills/principle-exhaust-the-design-space/SKILL.md): Replace the upstream instruction to build competing prototypes with a design decision: compare two or three viable alternatives when they favor different goals, and do not invent a second option if only one fits. Reference implementations are evidence, not a prescription. Project constraints determine which trade-off to choose.
 - [principle-foundational-thinking](../plugins/totto2727-principle/skills/principle-foundational-thinking/SKILL.md): Keep the upstream advice on data shape and shared state. Replace “scaffold first” with just enough infrastructure to verify the first end-to-end unit, without shipping a workaround that someone must replace later.
 - [principle-migrate-callers-then-delete-legacy-apis](../plugins/totto2727-principle/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md): For coordinated breaking changes, update callers and delete the old implementation together. Do not retain a compatibility layer, migration script, or fallback to the old implementation.
-- [principle-type-system-discipline](../plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md): Remove the referral to the retired TypeScript rule dictionary. Keep the language-independent type design guidance and link to the worked modeling example in `totto2727-knowledge`.
+- [principle-type-system-discipline](../plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md): Remove the referral to the retired TypeScript rule dictionary. Replace the TypeScript-specific branding prescription with a checked-construction rule and link to the language-specific examples in `totto2727-knowledge`.
 - [principle-explain-the-number](../plugins/totto2727-principle/skills/principle-explain-the-number/SKILL.md): Link-only change. A canonical source link makes `benchmark-checklist` reachable when its plugin is not installed; the measurement procedure is unchanged.
 - No substantive change: `principle-attack-the-premise`, `principle-boundary-discipline`, `principle-build-the-lever`, `principle-encode-lessons-in-structure`, `principle-experience-first`, `principle-fix-root-causes`, `principle-guard-the-context-window`, `principle-laziness-protocol`, `principle-make-operations-idempotent`, `principle-minimize-reader-load`, `principle-model-the-domain`, `principle-never-block-on-the-human`, `principle-outcome-oriented-execution`, `principle-prove-it-works`, `principle-redesign-from-first-principles`, `principle-separate-before-serializing-shared-state`, `principle-sequence-verifiable-units`, `principle-subtract-before-you-add`, `principle-test-behavior-not-implementation`.
 
@@ -77,7 +77,7 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 
 ### Not distributed (1)
 
-The import placed [typescript-best-practices in `totto2727-js`](https://github.com/totto2727-org/agent/tree/e8b114fa99a593684d90d110ca630cdd01204a00/plugins/totto2727-js/skills/typescript-best-practices). The TypeScript dictionary, its language-specific activation, and its examples remain retired. The new [domain-type-modeling](../plugins/totto2727-knowledge/skills/domain-type-modeling/SKILL.md) knowledge skill draws on the [pinned dictionary](https://github.com/backnotprop/pstack/blob/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills/typescript-best-practices/SKILL.md) for two decisions: use constructive representations and strengthen a type only when an operation needs the guarantee. It uses a new MoonBit example and maps the decision to plain TypeScript, Effect, and Rust. It does not reinstate the syntax, lint, telemetry, or test rules.
+The import placed [typescript-best-practices in `totto2727-js`](https://github.com/totto2727-org/agent/tree/e8b114fa99a593684d90d110ca630cdd01204a00/plugins/totto2727-js/skills/typescript-best-practices). The original entry point, examples, and agent metadata remain retired. [domain-type-modeling](../plugins/totto2727-knowledge/skills/domain-type-modeling/SKILL.md) adapts all 16 topics in the same order as the [pinned dictionary](https://github.com/backnotprop/pstack/blob/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills/typescript-best-practices/SKILL.md), including test practice and structured telemetry. Its entry point contains the language-independent rules; its four references contain only TypeScript, Effect, Rust, or MoonBit details. The MoonBit example replaces the upstream TypeScript examples and shows checked construction across a package boundary.
 
 ### Playbooks and executable adaptations
 
@@ -102,7 +102,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=26a3052e941bf92e1187c2754f566f1a06d2a6cf
+reviewed=ed296337f6a247db73b6b7bc8dd5ce837a21b327
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
