@@ -4,6 +4,8 @@ Choose dependencies by what the test exercises, not by whether someone calls it 
 
 ## The test calls the code directly
 
+For example, a Vitest test imports a function or mounts a component. This includes Vitest Browser Mode with the Playwright provider: running the component in a browser does not turn it into a whole-application test.
+
 If a dependency can be created for each test, pass a fresh instance to the code under test. For example, give a repository its own in-memory database and dispose of it after the test. If the behavior depends on a feature of the production database engine, use an isolated instance of that engine instead.
 
 If an external service cannot be provisioned per test, choose the mock by which layer is under test:
@@ -12,6 +14,8 @@ If an external service cannot be provisioned per test, choose the mock by which 
 - **Code that consumes the repository:** Mock the repository contract, not the SDK. For a sign-in decision, return an authenticated user or an expired-session result and check the decision. Keep Clerk response fixtures in the infrastructure tests; a change to the SDK response shape should not require changing use-case tests if the repository contract stays the same.
 
 ## The test drives a running application
+
+For example, a Playwright Test or case-yard scenario exercises the running application through its public interface rather than importing the code under test.
 
 ### The target is a remote deployment
 
