@@ -12,4 +12,4 @@ If the implementation violates the requirement, fix the implementation. If the c
 ## Example: a dependency version has not been published
 
 - **Local:** Temporarily point the dependency at a local checkout to test the consumer against the intended code. Do not commit the override or any resulting lockfile change. A local pass does not prove the version can be installed from the registry.
-- **CI:** Ask the user to publish the required version. Until then, the registry install is expected to fail. Leave the check failing: do not substitute a checkout, skip the install, or mark the failure as success. After publication, rerun the same check without changing its configuration.
+- **CI:** Ask the user to publish the required version. Until then, a failed registry install is the correct result. Never change the CI workflow or shared dependency configuration to make that run pass, even temporarily. For example, do not add a Git submodule and link the package from its checkout: even if all tests pass, CI tested the checkout, not the registry install. Do not skip the install or ignore its failure. Once the version is published, rerun the original workflow unchanged.
