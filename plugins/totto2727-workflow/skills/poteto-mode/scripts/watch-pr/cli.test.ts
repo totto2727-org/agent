@@ -251,7 +251,10 @@ describe("main", () => {
     const reader = fakeReader();
     const harness = testRuntime(reader);
     expect(await main(["--help"], harness.runtime)).toBe(SUCCESS);
-    expect(harness.stdout.join("")).toContain("JSON (NDJSON while polling)");
+    const help = harness.stdout.join("");
+    expect(help).toContain("JSON (NDJSON while polling)");
+    expect(help).toContain("Frozen bottom-to-top queue (queued mode only)");
+    expect(help).toContain(`Whole-stack sweep interval (default: ${DEFAULT_ARGUMENTS.polling.sweepInterval})`);
     expect(reader.calls).toEqual([]);
   });
 });

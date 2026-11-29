@@ -2,7 +2,7 @@
 
 **You own the skill's voice.**
 
-1. Use the [Agent Skills specification](https://agentskills.io/specification) and the repository’s authoring procedure.
+1. Use [write-skill](../../write-skill/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/write-skill/SKILL.md)) to draft the skill against the [Agent Skills specification](https://agentskills.io/specification).
 2. Validate the skill: frontmatter has `name` and `description`, referenced files exist, cross-skill links resolve.
 3. Test cases if structural. Skip if subjective.
 4. When publication is in scope, follow [Opening a PR](opening-a-pr.md).

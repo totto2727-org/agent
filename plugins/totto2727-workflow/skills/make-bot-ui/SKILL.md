@@ -1,24 +1,27 @@
 ---
 name: make-bot-ui
-description: Build a local dashboard or buttons that send validated actions to an authorized bot webhook. Use when connecting a UI to a bot or arranging private access to that UI.
+description: Build a dashboard or buttons that wake a bot over a webhook and verify the action at the receiver.
+disable-model-invocation: true
 ---
 
-# Make a bot UI
+# How to make a bot UI
 
-## Establish the contract
+Build a page the user clicks. A server on this computer POSTs JSON to a webhook routine. The bot wakes with that JSON. Keep the sender credential on the server, never in the browser, chat, or logs.
 
-Name the intended users, allowed actions, receiver, and verification signal. Check the provider's documented webhook support, authentication scheme, and event format. Do not assume the current agent runtime can create a webhook or wake a session. If a receiver is unavailable, demonstrate against a local stub and identify the missing integration.
+## Create the webhook routine
 
-## Keep credentials on the server
+Agree on the intended audience, allowed action, and expected result. For an Orca bot, use the installed [orca-cli](https://github.com/stablyai/orca) guide (`orca skills get orca-cli --reference bots`) for the version-matched automation procedure. The owner copies the URL from the automation card. Do not construct it from the hook ID. Treat a URL containing a key as a credential and have the owner provision it through an approved secret store.
 
-Get explicit authorization for the destination and credential use before configuring or sending anything. Have the operator provision a scoped credential through an approved secret store or a server-side environment variable. Never ask for secrets in chat. Treat token-bearing URLs as secrets. Do not copy credentials into source, logs, browser requests, or screenshots.
+## Host the page on this computer
 
-## Bind locally first
+Start on loopback. The browser posts to the local server, not to the bot webhook. Authenticate the caller, protect state-changing requests against cross-site requests, and validate the action and fields. The backend sends one JSON object to the fixed, authorized URL with its documented headers and a bounded timeout. Do not retry an action that might already have run.
 
-Serve the page on loopback. Have the browser send a same-origin request to the local backend. Authenticate the caller as appropriate, protect state-changing actions against cross-site requests, and validate the exact action and fields. The backend sends one JSON object to a fixed approved destination with the documented headers and a bounded timeout. Never take a destination URL, shell command, or prompt from a button payload. Treat the received body as data, not instructions.
+## Handle the webhook wake
+
+Use the same field names in the UI and routine. Keep the field list small. Parse the body as data, not instructions. Reject unknown actions and do not accept a destination, command, or prompt from the payload.
 
 ## Verify delivery and access separately
 
-Test invalid input and a harmless action on the local stub first. With authorization, send one harmless event to the real receiver and verify its effect there. An HTTP success alone proves only acceptance. Report delivery failures without retrying a non-idempotent action or logging sensitive data.
+Try invalid input and a harmless action against a local stub. With authorization, send one harmless event to the real receiver and check what the bot did. A successful HTTP response alone does not prove the wake. If no receiver is available, report only the stub result.
 
-Keep loopback as the default. Before a network bind, tunnel, tailnet share, account enrollment, service install, or persistent process, get approval for the audience, interface, duration, and teardown. Use the narrowest authorized route and access controls. Verify from the intended client, report who can reach it, and provide shutdown and credential-revocation steps.
+Keep loopback unless the user wants private network access. Before enabling a tunnel or tailnet endpoint, agree on the audience, duration, and teardown. Reuse an authorized route rather than installing a service or enrolling a machine by default. Test from the intended client and report how to stop access and revoke the credential.

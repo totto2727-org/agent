@@ -24,7 +24,7 @@ Open a todolist with one entry per phase before launching anything.
 
 ## Phase B: Fan out
 
-Start the assigned workers through the [Orca worker guide](../poteto-mode/references/orca.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/references/orca.md)). Use separate writable worktrees or outputs. Give each worker the intended starting revision, role, and completion check. A terminal launch without a worker result is not a completed dispatch.
+Use native subagents for short investigations under one owner. For independently owned changes, separate worktrees, or a requested harness, start supervised workers through the [Orca worker guide](../poteto-mode/references/orca.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/references/orca.md)). Use separate writable worktrees or outputs. Give each worker the intended starting revision, role, and completion check. A terminal launch without a worker result is not a completed dispatch.
 
 Every brief stands alone. Include the goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence. A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first.
 

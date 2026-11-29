@@ -65,11 +65,25 @@ const stackPrList = function (value: string): Watch.NonEmpty<Watch.PrNumber> {
   return parsed;
 };
 const usage = [
-  "Usage: watch-pr [--owner OWNER] [--repo REPO] [--pr NUMBER]",
-  "  [--stack | --queued-stack [--stack-prs N,...]]",
-  "  [--interval SECONDS] [--sweep-interval SECONDS] [--timeout SECONDS]",
-  "  [--max-query-errors COUNT] [--allow-draft] [--status-only] [--pretty]",
-  "JSON (NDJSON while polling) is the default. A timeout of zero disables the deadline.",
+  "Usage: watch-pr [options]",
+  "",
+  "Watch one pull request, a connected stack, or an immutable queued stack.",
+  "JSON (NDJSON while polling) is the default.",
+  "",
+  "  --owner <owner>               GitHub repository owner",
+  "  --repo <repo>                 GitHub repository name",
+  "  --pr <number>                 Pull request number",
+  "  --stack                       Watch the connected open stack",
+  "  --queued-stack                Watch the captured stack until all PRs merge",
+  "  --stack-prs <n,...>           Frozen bottom-to-top queue (queued mode only)",
+  "  --interval <seconds>          Poll interval (default: 60)",
+  "  --sweep-interval <seconds>    Whole-stack sweep interval (default: 300)",
+  "  --timeout <seconds>           Deadline (default: 0, disabled)",
+  "  --max-query-errors <count>    Consecutive query-error budget (default: 5)",
+  "  --status-only                 Print one status report without polling",
+  "  --allow-draft                 Do not treat a draft as a merge gate",
+  "  --pretty                      Render human text instead of JSON",
+  "  -h, --help                    Display help",
 ].join("\n");
 export const parseArgs = function parseArgs(argv: Readonly<string[]>): CliOptions {
   const { values: raw } = parseOptions({

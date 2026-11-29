@@ -14,18 +14,18 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on _this_ task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Select independent candidate approaches and a harness for each. Respect the requested model and effort. Check availability on the execution host rather than substituting a different model. See the [Orca worker guide](../poteto-mode/references/orca.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/references/orca.md)).
-4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
+3. Choose at least two runners. Use different models when independent judgment matters; repeat a model when you need more attempts at generation. Honor requested models and effort. If a requested runner is unavailable, report it rather than silently substituting another. See the [Orca worker guide](../poteto-mode/references/orca.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/references/orca.md)).
+4. Keep the candidates' outputs separate. A short proposal needs only a labeled result; give each independently edited implementation its own worktree or output directory.
 
 ## Phase B: Fan out
 
-Start independent Orca workers in separate writable worktrees. Give each the same task, grounding material, output path, and request for a short rationale. Collect each receipt and result.
+Start the candidates in parallel. Use native subagents for short proposals under one owner, or supervised Orca workers for independently owned implementations. Give each the same task and grounding material, its own output path, and instructions to return the artifact and a short rationale naming the alternatives it considered and rejected.
 
-If a candidate produces no output, proceed with N-1 and note the dropout.
+If a candidate produces no output, note the dropout. If fewer than two artifacts remain, report a single result, not a comparison.
 
 ## Phase C: Cross-judge
 
-Have an independent read-only judge score the artifacts against the rubric without seeing the candidate identities. If cross-model review is requested, verify the distinct models before claiming it. If no independent judge can run, report the missing review.
+After the candidates finish, give a read-only judge their artifacts by path label, without candidate identities. While you make your own pick in Phase D, the judge scores each artifact on each criterion and recommends a base. Prefer a judge from a different provider than the parent when permitted and available. Report any missing independent or cross-provider review rather than substituting an unrequested model.
 
 ## Phase D: Pick a base
 

@@ -8,6 +8,10 @@ disable-model-invocation: true
 
 When the task matches no playbook, design one. The deliverable before any code is the workflow itself: a sequence of phases that scales rigor to the task, runs the scientific method, and leaves a decision trail a human can audit after stepping away.
 
+## Start
+
+Use the [principles index](../poteto-mode/SKILL.md#principles) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/SKILL.md#principles)) for decisions that apply to this task. Open a todolist with one item per phase below. Add the concrete units after designing the workflow in Phase B.
+
 ## Phase A: Frame
 
 Ground first, then commit. Don't start the run until you can state:
@@ -23,8 +27,8 @@ Present the framing and tradeoffs before committing to a long run. Reversible wo
 Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the **foundational-thinking** principle skill).
 
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
-- For one-way-door design decisions, run the **architect** skill (it runs **arena**). Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the **laziness-protocol** principle skill).
-- Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the **separate-before-serializing-shared-state** principle skill). For supervised work, use the [Orca adapter](../poteto-mode/references/orca.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/references/orca.md)).
+- For one-way-door design decisions, run [architect](../architect/SKILL.md). Use [arena](../arena/SKILL.md) when the design is large or contested. Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the **laziness-protocol** principle skill).
+- Decide what fans out. Parallelize only across seams, and give independently writable units their own worktree or branch (the **separate-before-serializing-shared-state** principle skill). Don't over-fan. For short investigations versus independently owned work, use the [worker selection guide](../poteto-mode/SKILL.md#workers) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-workflow/skills/poteto-mode/SKILL.md#workers)).
 - Write the designed phase list down. That list is what the human reviews.
 
 Then execute the design. Add its steps to the todolist as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
