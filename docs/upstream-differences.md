@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/b7597ea4d3e24b5533a0de5c3f870e078b067ea1/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/8efee12fc8f9399b091e286564cfaa412d9cccbe/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -40,22 +40,22 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 
 ### `totto2727-workflow` (8)
 
-- [automate-me](../plugins/totto2727-workflow/skills/automate-me/SKILL.md): Derive personal rules from authorized workspace sessions or user-supplied examples. Edit the maintained source, not an installed cache; drafting a rule does not publish private examples or install the result.
-- [make-bot-ui](../plugins/totto2727-workflow/skills/make-bot-ui/SKILL.md): Replace the vendor-specific bot setup with an explicitly authorized receiver and action contract. Test on loopback with a stub first. Keep credentials on the server and obtain authorization for live delivery and network exposure separately.
-- [poteto-help](../plugins/totto2727-workflow/skills/poteto-help/SKILL.md): Replace Cursor and model setup instructions with workflow selection, a testable prompt, and an Orca route. The [prompt guide and recipes](../plugins/totto2727-workflow/skills/poteto-help/references/) support that choice without launching a worker or changing settings.
-- [poteto-mode](../plugins/totto2727-workflow/skills/poteto-mode/SKILL.md): Keep the playbook index, not a second set of principles. Route repository documents to `technical-writing`, unmatched substantial tasks to `figure-it-out`, and supervised execution to Orca. See [playbooks and executable adaptations](#playbooks-and-executable-adaptations) below.
+- [automate-me](../plugins/totto2727-workflow/skills/automate-me/SKILL.md): Retain the evidence window, cross-session comparison, interview, drafting, and user evaluation. Limit evidence to authorized workspace sessions or user-supplied examples. Edit maintained sources; private examples and the result are not published by drafting the skill.
+- [make-bot-ui](../plugins/totto2727-workflow/skills/make-bot-ui/SKILL.md): Keep the upstream path from a button through a local server to a webhook-triggered bot. Use Orca’s automation card instead of the vendor-specific setup. Test on loopback with a stub first. Keep credentials on the server and obtain authorization for live delivery and network exposure separately.
+- [poteto-help](../plugins/totto2727-workflow/skills/poteto-help/SKILL.md): Keep the task-to-skill routes, close calls, prompt examples, and advice for a drifting session. Replace Cursor configuration with Orca readiness, and point the retired TypeScript route to `domain-type-modeling`. The [prompt guide and recipes](../plugins/totto2727-workflow/skills/poteto-help/references/) support that choice without launching a worker or changing settings.
+- [poteto-mode](../plugins/totto2727-workflow/skills/poteto-mode/SKILL.md): Keep the upstream principle triggers, autonomy and worker rules, playbook index, and reply guidance. Link to each principle’s owner. Use native Codex or Jcode delegation for short investigations under one owner, and supervised Orca for independent ownership or worktrees. See [playbooks and executable adaptations](#playbooks-and-executable-adaptations) below.
 - [recall](../plugins/totto2727-workflow/skills/recall/SKILL.md): Reconstruct context from authorized, workspace-scoped history and shared records. Verify claims against current Git, PR, or ticket state. Use a supplied handoff and identify missing history when the runtime cannot provide it.
-- [reflect](../plugins/totto2727-workflow/skills/reflect/SKILL.md): Use the current conversation or its authorized transcript as evidence. Propose edits against maintained skill sources, wait for approval, and do not patch an installed cache or silently publish the result.
-- [setup-pstack](../plugins/totto2727-workflow/skills/setup-pstack/SKILL.md): Replace writing model settings with a read-only check of the Orca host, workspace, registered agents, and usable execution route. Registration alone does not prove authentication or task completion.
+- [reflect](../plugins/totto2727-workflow/skills/reflect/SKILL.md): Keep the upstream selection criteria for a lesson worth retaining. Use the current conversation or its authorized transcript as evidence. Propose edits against maintained skill sources, wait for approval, and do not patch an installed cache or silently publish the result.
+- [setup-pstack](../plugins/totto2727-workflow/skills/setup-pstack/SKILL.md): Check the Orca route, then advise on harness-supported model and effort choices per role if requested. Retain the optional offers to create project verification skills. Do not write a second settings file or treat registration as proof of authentication.
 - [show-me-your-work](../plugins/totto2727-workflow/skills/show-me-your-work/SKILL.md): Keep the TSV decision trail in a unique temporary task file by default. Audit it against the authorized evidence for that run. Identify the actual independent reviewer or state that no independent review ran.
 
 ### `totto2727-engineering` (8)
 
-- [arena](../plugins/totto2727-engineering/skills/arena/SKILL.md): Give each candidate an independent Orca worker and writable worktree. Honor model constraints and blind the read-only judge to candidate identity. Report a missing judge rather than claiming cross-model review.
-- [figure-it-out](../plugins/totto2727-engineering/skills/figure-it-out/SKILL.md): Drop the mandatory read of an absent Principles section. When work can be separated, use the Orca adapter rather than a nonexistent Subagents section for supervised execution.
+- [arena](../plugins/totto2727-engineering/skills/arena/SKILL.md): Keep the same brief, at least two candidates, blind per-criterion review, parent choice, graft, and verification. Short proposals may use native subagents. Isolate writable implementations with Orca. Honor model constraints and report any dropout or missing independent judge.
+- [figure-it-out](../plugins/totto2727-engineering/skills/figure-it-out/SKILL.md): Keep framing, workflow design, the hypothesis loop, decision trail, and final proof. Link to the relevant principles and to the worker selection guide instead of Cursor’s subagent instructions. An architecture decision needs an arena only when it is large or contested.
 - [interrogate](../plugins/totto2727-engineering/skills/interrogate/SKILL.md): Give independent reviewers the same diff and intended behavior rather than a Cursor agent type. Distinguish reproducible failures from unverified risks; for security findings, request defensive evidence and mitigation.
 - [no-comments](../plugins/totto2727-engineering/skills/no-comments/SKILL.md): The [Comment Sicko brief](../plugins/totto2727-engineering/skills/no-comments/references/comment-sicko.md) is read-only. Only the parent edits the scoped diff. Fix the reason for a safety suppression rather than deleting the directive, and report unverified constraints separately.
-- [swarm](../plugins/totto2727-engineering/skills/swarm/SKILL.md): Record the harness, effective model, owned paths, and completion evidence for each assignment. Use isolated writable outputs. A terminal launch is not a worker result.
+- [swarm](../plugins/totto2727-engineering/skills/swarm/SKILL.md): Record the harness, effective model, owned paths, and completion evidence for each assignment. Use native subagents for short reads under one owner and isolate separately owned writes in Orca. A terminal launch is not a worker result.
 - No substantive change: `architect`, `blast-radius`, `correct`.
 
 ### `totto2727-verification` (7)
@@ -84,10 +84,10 @@ The import placed [typescript-best-practices in `totto2727-js`](https://github.c
 
 These changes belong to `poteto-mode`, not to separate local skills:
 
-- [Playbooks](../plugins/totto2727-workflow/skills/poteto-mode/playbooks/): Keep all 22 task entry points. Feature work starts with a caller-visible end-to-end slice. Investigation, debugging, performance, and visual checks use a driver for the affected surface. Evaluation verifies independent models and authorized evidence instead of assuming a Cursor session. Autonomous runs check whether the host can wait or wake; pause, cleanup, publication, and merge instructions distinguish an available command from permission to use it.
+- [Playbooks](../plugins/totto2727-workflow/skills/poteto-mode/playbooks/): Keep all 22 task entry points. Feature work keeps the upstream decomposition questions, design, implementation, and delivery stages. Isolate independently owned changes instead of fanning out every step. The skill-authoring playbook uses `write-skill` for the document itself. Investigation, debugging, performance, and visual checks use a driver for the affected surface. Evaluation verifies independent models and authorized evidence instead of assuming a Cursor session. Autonomous runs check whether the host can wait or wake; pause, cleanup, publication, and merge instructions distinguish an available command from permission to use it.
 - [Worker brief](../plugins/totto2727-workflow/skills/poteto-mode/worker.md) and [Orca, Codex, and Jcode adapters](../plugins/totto2727-workflow/skills/poteto-mode/references/): Separate a supervised assignment, a session handoff, and a shell command. Verify the host and workspace, isolate writes, and require evidence appropriate to the selected route.
-- [PR watcher](../plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr/): Remove runtime installation. Use Bun's argument parser and the approved `gh` on `PATH`. Separate GitHub response decoding, pagination, queue and deadline handling, and verdict selection; retain tests for observable CLI output, retry behavior, and ordered PR stacks.
-- [Worktree audit](../plugins/totto2727-workflow/skills/poteto-mode/scripts/worktree-audit.sh): Treat the local audit as a snapshot. The cleanup playbook also checks the forge and active Orca workspaces before proposing removal; the audit itself does not authorize deletion.
+- [PR watcher](../plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr/): Keep option descriptions and defaults in `--help`. Remove runtime installation. Use Bun's argument parser and the approved `gh` on `PATH`. Separate GitHub response decoding, pagination, queue and deadline handling, and verdict selection; retain tests for observable CLI output, retry behavior, and ordered PR stacks.
+- [Worktree audit](../plugins/totto2727-workflow/skills/poteto-mode/scripts/worktree-audit.sh): Report worktree size and HEAD age, largest first, without modifying the worktrees. The cleanup playbook also checks the forge and active Orca workspaces before proposing removal; the audit itself does not authorize deletion.
 
 ### Direct consumers outside the import
 
@@ -103,7 +103,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=b7597ea4d3e24b5533a0de5c3f870e078b067ea1
+reviewed=8efee12fc8f9399b091e286564cfaa412d9cccbe
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
