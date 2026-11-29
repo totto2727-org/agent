@@ -1,7 +1,7 @@
 # Triggering Evaluation
 
 Use this method for G2/G6 in a general review, or when a focused review covers activation or metadata changes.
-The minimum explicit, paraphrased, and adjacent-negative cases in `SKILL.md` are review requirements, not standard format constraints.
+The minimum explicit, paraphrased, and adjacent-negative cases in the [review procedure](review.md#minimum-evaluation-evidence) are review requirements, not standard format constraints.
 Beyond those minimum cases, do not turn example query counts, run counts, thresholds, or split ratios into universal requirements.
 
 ## Design the query set

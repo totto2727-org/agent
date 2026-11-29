@@ -47,7 +47,7 @@
 
 When changing `totto2727-setup`, check install and removal in a disposable home and project. Run `vp node --test tests/setup-ownership.test.mjs` for the removal boundaries; it must not touch the developer's installed skills. Verify external skill names and revisions in the bootstrap's `dependencies.json` when their sources change.
 
-Use `totto2727-` for each plugin name and directory. Keep cross-language principles separate from document-specific procedures. Name first-party principles `principle-<decision>` and workflows for the action they perform (for example, `review-skill`). Keep upstream skill names and established product names.
+Use `totto2727-` for each plugin name and directory. Keep cross-language principles separate from document-specific procedures. Name first-party principles `principle-<decision>` and workflows for the action they perform (for example, `write-readme`). Keep upstream skill names and established product names.
 Write a short description that identifies the user task. For distinct workflows, link to the relevant reference at the point of choice instead of requiring every reader to follow every procedure.
 When a plugin or a skill moves, update the README map and check its links both in the repository and in the installed flat skills directory.
 
@@ -55,5 +55,5 @@ For pstack updates, follow the [upstream comparison and design record](docs/upst
 
 ## Task-specific documentation
 
-- When maintaining README, AGENTS, or ADR guidance, use the [repository document guide](plugins/totto2727-documentation/skills/technical-writing/references/repository-documents.md).
-- When changing skill metadata or activation scope, use the relevant format and triggering criteria in [review-skill](plugins/totto2727-documentation/skills/review-skill/SKILL.md).
+- For README.md or README.mbt.md, use [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md). For repository instructions, use [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md).
+- For architecture decisions, use [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md). For skill authoring and review, use [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md).

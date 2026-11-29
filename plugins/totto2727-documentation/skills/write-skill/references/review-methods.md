@@ -109,7 +109,7 @@ Do not confuse naming a pattern with demonstrating that it works.
 ## G6: Evaluation evidence
 
 Account separately for triggering, functional, and performance evidence, even when the review did not request an optimization exercise.
-Use the minimum cases in `SKILL.md`, the [triggering method](triggering-evaluation.md), and the [output method](output-evaluation.md).
+Use the minimum cases in the [review procedure](review.md#minimum-evaluation-evidence), the [triggering method](triggering-evaluation.md), and the [output method](output-evaluation.md).
 
 For each area, record the cases, target version, inputs, expected behavior, evidence status, and observed results or blocker.
 Check whether supplied evidence actually belongs to the reviewed version and whether assertions distinguish correct from incorrect behavior.

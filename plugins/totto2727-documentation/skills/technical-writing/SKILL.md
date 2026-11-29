@@ -21,7 +21,7 @@ Write so a tired engineer understands on the first read.
 
 ## Pick the mode first (Diátaxis)
 
-For a README, AGENTS.md, or architecture decision record, use the [repository document outlines](references/repository-documents.md).
+For artifact-specific rules, templates, and review, choose [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
 
 One document, one mode. Don't mix modes. Split and link instead.
 

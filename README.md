@@ -7,7 +7,7 @@ Choose a plugin for the task you are doing. Each [Agent Plugins 1.0.0](https://a
 - **Run a pstack workflow in Orca:** start with [`poteto-mode`](plugins/totto2727-workflow/skills/poteto-mode/SKILL.md) in `totto2727-workflow`. For example: “Compare two designs in separate Orca workers, using Codex for one and Jcode for the other.” The [Orca guide](plugins/totto2727-workflow/skills/poteto-mode/references/orca.md) distinguishes ordinary commands, handoffs, and supervised workers.
 - **Choose a narrower workflow:** use `totto2727-engineering` for design and parallel reviews, `totto2727-verification` for executable checks or statecharts, and `totto2727-communication` for explanations and recaps.
 - **Decide whether to reuse a library or prototype alternatives:** use [principle-exhaust-the-design-space](plugins/totto2727-principle/skills/principle-exhaust-the-design-space/SKILL.md).
-- **Write a README, audit English documentation, or review a skill:** use `technical-writing`, `audit-english-docs`, or `review-skill` in `totto2727-documentation`.
+- **Write or review a specific document:** use `write-readme` for README.md or README.mbt.md, `write-agents-md` for repository instructions, `write-adr` for architecture decisions, or `write-skill` for SKILL.md. Use `technical-writing` for general prose and `audit-english-docs` for English documentation audits.
 - **Look up a design decision:** `totto2727-knowledge` covers domain type modeling, task graphs and caching, recurring job semantics, and where Git ignore patterns belong.
 - **Use connected services or research a source:** use `totto2727-external-information`. Use `totto2727-tools` to manage the skill collection.
 - **Apply totto2727's personal preferences:** opt into [`totto2727-profile`](plugins/totto2727-profile/skills/totto2727-profile/SKILL.md). A target worktree's root `PROFILE.local.md` overrides individual defaults. The other plugins do not require this profile.
@@ -62,13 +62,16 @@ Code walkthroughs, design rationale, task framing, and progress reports.
 
 Developer documentation, artifact templates, documentation quality checks, and skill reviews.
 
-| Skill                                                                                      | Refers to                                              |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [audit-english-docs](plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md)   | `cloudflare-ai`, `decision-model`, `technical-writing` |
-| [review-skill](plugins/totto2727-documentation/skills/review-skill/SKILL.md)               | None                                                   |
-| [technical-writing](plugins/totto2727-documentation/skills/technical-writing/SKILL.md)     | `audit-english-docs`, `unslop`                         |
-| [unslop](plugins/totto2727-documentation/skills/unslop/SKILL.md)                           | None                                                   |
-| [visual-explainer-ja](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) | None                                                   |
+| Skill                                                                                      | Refers to                                                                                     |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [audit-english-docs](plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md)   | `cloudflare-ai`, `decision-model`, `technical-writing`                                        |
+| [technical-writing](plugins/totto2727-documentation/skills/technical-writing/SKILL.md)     | `audit-english-docs`, `unslop`, `write-adr`, `write-agents-md`, `write-readme`, `write-skill` |
+| [unslop](plugins/totto2727-documentation/skills/unslop/SKILL.md)                           | None                                                                                          |
+| [visual-explainer-ja](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) | None                                                                                          |
+| [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md)                     | None                                                                                          |
+| [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md)         | None                                                                                          |
+| [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md)               | None                                                                                          |
+| [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md)                 | None                                                                                          |
 
 ### [totto2727-engineering](plugins/totto2727-engineering/plugin.json)
 

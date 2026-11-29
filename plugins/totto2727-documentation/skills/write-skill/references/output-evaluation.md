@@ -1,7 +1,7 @@
 # Output Evaluation
 
 Use this method for G6 in a general review, or when a focused review covers functional quality, baselines, or iteration.
-The normal and problem/edge cases required by `SKILL.md` are minimum review evidence, not Agent Skills format constraints.
+The normal and problem/edge cases required by the [review procedure](review.md#minimum-evaluation-evidence) are minimum review evidence, not Agent Skills format constraints.
 
 ## Define cases
 
