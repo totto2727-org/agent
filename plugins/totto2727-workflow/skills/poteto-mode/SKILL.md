@@ -90,7 +90,7 @@ Choose the playbook by the result the user needs. Open it and put its applicable
 | Coordinate extended work                      | [Autonomous run](playbooks/autonomous-run.md), [independent queue](playbooks/autopilot-full.md), or [dependent stack](playbooks/autopilot-stack.md)  |
 | Pause, resume, or remove completed workspaces | [Pause safely](playbooks/pause-safely.md), [session pickup](playbooks/session-pickup.md), or [worktree cleanup](playbooks/worktree-cleanup.md)       |
 
-If substantial work fits no playbook, use [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)) to design a run with a check at each step.
+If no single playbook covers the work, or several must share one verification plan, use [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)) to design a run with a check at each step.
 
 ## Writing the reply
 

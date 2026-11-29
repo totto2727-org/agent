@@ -72,7 +72,7 @@ When two answers sound plausible, distinguish their outputs:
 - **Arena** gives candidates the same brief and combines the best parts. **Swarm** divides a check across independent slices or races workers to one result.
 - **Interrogate** challenges the diff. **Blast radius** looks outside the diff for something the change could break.
 - **Recall** reconstructs recent work across authorized sessions. **Ketchup** covers this chat since the user's last message. To resume a particular branch, use Session pickup.
-- **Figure it out** designs one rigorous run when no playbook fits. Autonomous run carries out one task until its finish check passes.
+- **Figure it out** designs one run when no single playbook fits or several need a shared verification plan. Autonomous run carries out one task until its finish check passes.
 
 ## Pick a playbook or principle
 
