@@ -1,39 +1,35 @@
 ---
 name: domain-type-modeling
-description: Choose between optional fields, variants, and constrained collections when a domain operation needs a stronger type.
+description: Design and review typed models, constructors, input decoders, and their call sites across TypeScript, Effect, Rust, and MoonBit.
 ---
 
 # Domain type modeling
 
-Choose the simplest type on which the promised operation makes sense for **every** value. If a counterexample is legitimate, handle it. If the domain rules it out, change the representation so callers cannot construct it.
+These rules apply across languages. See [type-system discipline](../principle-type-system-discipline/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)) for the underlying principle.
 
-## Example: the outcome of a review
+Language notes: [TypeScript](references/typescript.md) · [TypeScript with Effect](references/effect.md) · [Rust](references/rust.md) · [MoonBit](references/moonbit.md).
 
-A review either passes or requests changes. A request for changes must give at least one reason. A flag and a list admit two contradictory values: a passing review with reasons for rejection, and a rejected review with no reason. Making the list optional does not resolve either contradiction.
+| Rule                                    | What to check                                                                                                                                                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Discriminated unions                    | Give each state its own payload. A success value and a failure reason should not coexist merely because both fields are optional.                                                                               |
+| Validated construction                  | Distinguish values with different meanings. If a type promises a condition, expose only constructors or decoders that establish it. Do not manufacture a value by assertion or by filling in its fields.        |
+| Constructive modeling                   | Prefer a shape in which the bad value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, a start plus a nonnegative duration for a range.                                  |
+| Simplest total type                     | Strengthen the input only when an operation needs that guarantee. If absence is legitimate, return an optional result instead of asserting that the item exists.                                                |
+| Unknown over unchecked input            | Treat external values as untrusted until decoded. A generic JSON value, for example, is not yet a review.                                                                                                       |
+| Schemas before hand-written guards      | Reuse the project's runtime schema or decoder. Do not add a schema library for one guard or keep a second hand-written copy of the schema.                                                                      |
+| No unchecked casts                      | A cast is not validation. Fix the missing discriminant, overly broad input, or unchecked boundary instead.                                                                                                      |
+| Narrowing                               | Prefer matching a declared variant. Otherwise check the property, runtime type, or value on which the decision actually depends before resorting to a custom predicate.                                         |
+| Truthful type guards                    | A guard must prove its full claim. The existence of an `id` field proves neither its type nor its validity.                                                                                                     |
+| Exhaustiveness                          | A new variant should expose every decision that needs updating. Match closed variants explicitly; avoid a catch-all that silently assigns new cases an existing meaning.                                        |
+| Checked literals rather than assertions | Check authored constants against their required shape without discarding useful precision. A compile-time check does not validate external input.                                                               |
+| Boundary validation                     | Decode RPC, config, and persisted data where they enter. Handle rejected input there and pass the validated value inward. Choose unknown-field and persisted-version behavior according to the actual contract. |
+| Schema-derived types                    | When a protocol, schema, or generated model owns a shape, derive or project from it. Do not maintain an independent interface for the same fields.                                                              |
+| Named arguments                         | Make swappable arguments distinguishable at the call site: labeled arguments, a record, or distinct types. Keep positional calls when already clear or a measured hot path warrants them.                       |
+| Real tests                              | Exercise the real constructor, decoder, or framework test runtime, including resource cleanup where relevant. For UI behavior, verify a running build. Mock only the dependency you cannot run locally.         |
+| Structured telemetry                    | Emit a named event with enough structured context to find a failure by ID or operation. Use the application logger, not ad hoc console output.                                                                  |
 
-```moonbit
-pub(all) enum Review {
-  Approved
-  ChangesRequested(String, Array[String])
-}
+## Example: a review that requests changes
 
-pub fn first_objection(review : Review) -> String? {
-  match review {
-    Approved => None
-    ChangesRequested(first, _) => Some(first)
-  }
-}
-```
+A draft may have no reasons, so an ordinary list is enough. A submitted request for changes must have at least one nonblank reason. These are two different guarantees: a first item plus a tail rules out an empty list; a checked constructor for each reason rules out blank text. Approval carries no rejection reasons. A valid request for changes is a review outcome, not a failure to perform the review.
 
-The variant determines whether reasons belong here at all. The mandatory first reason plus the remaining reasons guarantees a count of at least one without indexing a list. It does **not** guarantee nonblank text: validate that separately at input if the domain requires it. While a reviewer is drafting, zero reasons is legitimate; keep an ordinary list until submission.
-
-## The same decision in other type systems
-
-| Environment            | Representation of the submitted review                                                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plain TypeScript       | A discriminated union. Give only the rejection arm a `reasons: readonly [string, ...string[]]` field. Decode external input before treating it as this type.                                                                    |
-| TypeScript with Effect | Use the same domain union. If a runtime schema owns the wire format, decode its tagged alternatives and derive the type from the schema. A request for changes is a successful review outcome, not a failure to run the review. |
-| Rust                   | An `enum` with `Approved` and `ChangesRequested { first: String, rest: Vec<String> }`. Matching the latter gives a first reason without `unwrap()`.                                                                             |
-| MoonBit                | An enum with a payload only on the variant that needs it, as above.                                                                                                                                                             |
-
-**When not to strengthen the type:** if a request for changes may have no reason, a plain list on the rejection variant is correct. If two values are both required but easy to swap (for example, a reviewer ID and a submission ID), separate domain types solve that problem; more variants do not.
+A wire payload can have the right tag and still contain `reasons: [42]`. Test the real decoder with that input, the constructor with whitespace, and the success path with one valid reason. A useful diagnostic identifies the review and failing field rather than dumping the raw payload. The [MoonBit example](references/moonbit.md) implements the two guarantees separately.
