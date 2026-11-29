@@ -4,8 +4,12 @@ Choose dependencies by what the test starts, not by whether someone calls it an 
 
 ## The test calls the code directly
 
-- If a dependency can be created for each test, pass a fresh instance to the code under test. For example, give a repository its own in-memory database and dispose of it after the test. If the behavior depends on a feature of the production database engine, use an isolated instance of that engine instead.
-- If a dependency cannot be created per test, isolate it behind the application's adapter and supply a mock there. For example, test a sign-in decision with the authentication results the application can receive, without creating a Clerk tenant or mocking the sign-in logic itself.
+If a dependency can be created for each test, pass a fresh instance to the code under test. For example, give a repository its own in-memory database and dispose of it after the test. If the behavior depends on a feature of the production database engine, use an isolated instance of that engine instead.
+
+If an external service cannot be provisioned per test, choose the mock by which layer is under test:
+
+- **Infrastructure (the repository implementation):** Run the real repository and mock the external client it calls. In Effect, replace the `Layer` that provides the SDK client, not the repository `Layer` under test. For example, give the client a Clerk session or an SDK error and verify how the repository maps it to an application result.
+- **Code that consumes the repository:** Mock the repository contract, not the SDK. For a sign-in decision, return an authenticated user or an expired-session result and check the decision. Keep Clerk response fixtures in the infrastructure tests; a change to the SDK response shape should not require changing use-case tests if the repository contract stays the same.
 
 ## The test drives a running application
 
