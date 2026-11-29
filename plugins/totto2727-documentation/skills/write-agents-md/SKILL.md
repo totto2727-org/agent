@@ -5,34 +5,20 @@ description: Write or review AGENTS.md instructions for an agent changing a repo
 
 # Write AGENTS.md
 
-Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for instructions that apply inside a checkout.
+Use [technical-writing](../technical-writing/SKILL.md) for writing and review. Include what changes how a maintainer or agent works in this checkout. Consumer setup and public API information belong in the README.
 
 ## Rules
 
-Record what changes how an agent works **in this checkout**: the environment, where a command runs, which file owns generated output, or an action that requires approval. Keep shared instructions at the root and only package-specific differences in nested guides. Link a specialized procedure from the task that needs it rather than requiring it on every edit.
+- Put shared instructions at the root and only package-specific differences in nested guides. Where a `CLAUDE.md` alias is used, keep it as the relative symlink `CLAUDE.md -> AGENTS.md`.
+- Document each command's working directory, environment and purpose. Distinguish behavior checks from formatting and static analysis. Do not invent tasks to populate a section.
+- Pair each task-specific link with the condition for following it. Record current constraints, not the incident that prompted them.
 
 ## Template
 
-```markdown
-# <Repository or package>
-
-## Working environment
-
-<Working directory and required environment for the commands below.>
-
-## Change and verify
-
-| When changing | Edit here          | Verify with | What the check proves                    |
-| ------------- | ------------------ | ----------- | ---------------------------------------- |
-| <Artifact>    | <Canonical source> | <Command>   | <Observable behavior or static property> |
-
-## Boundaries
-
-<Non-obvious ownership, approval limits, or a conditional link to a package guide.>
-```
+Use the [AGENTS.md template](assets/template.md.jinja). After the title, keep populated sections in this order: `Repository structure`, `Development commands` (`Execution rules`, `Standard tasks`), `Architecture`, `Development tools`, `Package-specific rules`, `Task-specific documentation`, then `MoonBit README maintenance` for MoonBit projects. Omit empty sections. Keep the template footer on generated documents. For Jinja, use `StrictUndefined`, `keep_trailing_newline=True`, and a boolean `is_moonbit`.
 
 ## Review
 
-1. Pick a representative change. Trace its source, applicable instructions, and check from the directory where an agent would start.
-2. Verify paths and commands against the checkout. Distinguish behavioral tests from formatting or lint checks. Do not run a deployment to verify its spelling.
-3. Compare root and nested guidance. Remove duplicate policy and resolve conflicting instructions for the same path.
+1. Trace a representative change from its starting directory through its source, applicable instructions, and check. Verify commands and paths without running a deployment.
+2. Check section order, root and nested ownership, alias targets, and conditional links. Remove instructions that duplicate consumer setup.
+3. For MoonBit, verify the physical `README.mbt.md`, relative `README.md -> README.mbt.md` link, and README check and test commands against the actual package. Keep these maintenance details out of the consumer document.

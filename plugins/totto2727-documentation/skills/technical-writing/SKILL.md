@@ -39,18 +39,17 @@ One document, one mode. Don't mix modes. Split and link instead.
 - Don't pre-announce, and don't start consecutive sentences with the same phrase.
 - Link with words that say where the link goes.
 - Headings carry the point, in sentence case. One h1 per page, no skipped levels.
-- Numbered lists for sequences, bullets for everything else. Introduce a list with a complete sentence. Keep items parallel.
+- Use a numbered list for steps that must happen in order. Use bullets for parallel rules instead of separating them with line breaks. Keep connected prose in a paragraph. Introduce lists with a complete sentence and keep items parallel.
 - Code goes in code font. UI elements go in bold. Use serial commas. Drop "etc.".
 
 ## Controlled English for developer documentation
 
-Apply [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025), including its dictionary, to English developer prose before the style advice in this skill.
-Preserve required headings, public identifiers, commands, and exact quotations. Their surrounding prose still needs review.
-If you cannot verify a rule or dictionary entry, report the missing evidence rather than guessing.
-Try a compliant formulation and check permitted uses before proposing a local exception.
-If an operational requirement makes compliance impossible, identify the issue, rule, exact passage, conflict, and smallest alternative for approval.
-Do not claim unqualified compliance for an exception or a clean script result.
-Use [audit-english-docs](../audit-english-docs/SKILL.md) for the checks.
+Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose. The style advice in this skill comes second.
+
+- Preserve required headings, public identifiers, commands, and exact quotations. Review the prose around them.
+- If you cannot verify a rule or dictionary entry, report the missing evidence rather than guessing.
+- Before proposing an exception, try a compliant formulation and check the permitted uses. If an operational requirement still prevents compliance, submit the issue, rule, exact passage, conflict, and smallest alternative for approval.
+- Use [audit-english-docs](../audit-english-docs/SKILL.md) for the checks. Neither a clean result nor an approved exception establishes unqualified compliance.
 
 ## Leave no sentence open to two readings (Global English)
 

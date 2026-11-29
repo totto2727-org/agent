@@ -5,32 +5,21 @@ description: Write or review README.md or an executable MoonBit README.mbt.md th
 
 # Write a README
 
-Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for a project's public entry point.
+Use [technical-writing](../technical-writing/SKILL.md) for writing and review. This format applies to consumer entry points, not directory indexes.
 
 ## Rules
 
-Write for someone deciding whether and how to use the project, not someone maintaining its internals. Show one supported route from installation to an observable result. Put each prerequisite before the step that needs it. Present alternative installation methods as choices, not successive steps. Follow the project's template. If `README.md` points to or is generated from an executable `README.mbt.md`, edit the canonical MoonBit document instead of maintaining the example twice. Use the spelling and case in the checkout.
+- The root and any independently acquired package use the full form. A nested package sharing the root setup uses the compact form. Its Usage may link to a concrete example, not a landing page.
+- Usage shows the public operation and its result: a library call, CLI command and output, skill request and artifact, or GUI interaction and resulting state. A multi-package library may link directly to package-owned examples.
+- Prerequisites and Setup cover the consumer's route, not contributor tools. For a library, show dependency declarations and imports. For an application, present supported temporary, persistent, and flake acquisition routes as alternatives, not steps. State when no prerequisites or setup are required.
+- API must contain a public reference or lead directly to one. A registry landing page without an API index does not qualify. A CLI can provide exact help commands. Development links to AGENTS.md rather than duplicating it.
 
 ## Template
 
-```markdown
-# <Project>
-
-<Who uses it, for what task, and what they get.>
-
-## Get started
-
-1. <Install the prerequisites for this route.>
-2. <Run a public command or call the library API.>
-3. <Show the expected output or state change.>
-
-## Next steps
-
-<Link to the next user task, public reference, and license. Link contributor setup separately.>
-```
+Use the [README template](assets/template.md.jinja) for both `README.md` and `README.mbt.md`. The full form is title and overview → `Usage` → `Key features` → `Prerequisites` → `Setup` → `API` → `Development` → `License`. Keep that order and License last when adding consumer sections. The compact form is title and overview → `Usage` → `API`. Keep the template footer on generated documents. When rendering Jinja, use `StrictUndefined` and `keep_trailing_newline=True`.
 
 ## Review
 
-1. Follow the default route as a new user with only the stated prerequisites. Compare the result with the example. For `README.mbt.md`, run its executable examples with the package's configured MoonBit test command (normally `moon test`) and confirm that the README cases actually ran. If a step cannot be run, say which one and why.
-2. Check that names, commands, and public APIs exist in the documented version and that links reach their named destinations.
-3. Move maintainer-only instructions out of the first-use path. A reader should not have to configure a development checkout to use a published package unless that is a real prerequisite.
+1. Identify the entry scope, then check the literal headings and their order against that form. Follow links delegated by Usage and API to the example and reference themselves.
+2. Follow one supported route as a new user with only its stated prerequisites. Compare the result with the documented output. If a step cannot be run, say which one and why.
+3. Where `README.md` links to `README.mbt.md`, edit the physical document once. Run executable README examples against the actual package and confirm the README cases ran, not just that the suite passed. Keep validation commands and symlink maintenance in AGENTS.md.

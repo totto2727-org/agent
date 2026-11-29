@@ -5,38 +5,20 @@ description: Write or review an architecture decision record explaining a choice
 
 # Write an architecture decision record
 
-Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for a historical decision record.
+Use [technical-writing](../technical-writing/SKILL.md) for writing and review. An ADR records one durable project decision, not a work log or an implementation note.
 
 ## Rules
 
-Record one decision, what forced the choice, and why the owner preferred it to realistic alternatives. Use the repository's ADR location, numbering, and approval convention. Without a convention, use `docs/adr/YYYY-MM-DD-short-title.md`. A proposal stays proposed until the decision owner accepts it. When an accepted decision changes, link a superseding record rather than rewriting its original rationale.
+- Store the record at `docs/adr/YYYY-MM-DD-kebab-case-title.md`. The storage path in the record must match its actual filename.
+- Start with `confirmed: false` and `scope: general` in YAML frontmatter. Only the decision owner's approval of the record sets `confirmed: true`. Completing the implementation is not approval.
+- Preserve a confirmed record. For a changed decision, file a new ADR linking back to the original. The only edit to the original is a final `> Superseded by [<new ADR title>](<path>)` line.
 
 ## Template
 
-```markdown
-# <Decision in a sentence>
-
-Status: <Proposed, accepted, or superseded; include the decision date or record when known.>
-
-## Context
-
-<Problem, constraints, and evidence available at the time.>
-
-## Decision
-
-<Chosen option and the constraint that decided it.>
-
-## Alternatives
-
-<Credible alternative and why it lost, or why there was no viable alternative.>
-
-## Consequences
-
-<Benefit, accepted cost, and impact on users or maintainers.>
-```
+Use the [ADR template](assets/template.md.jinja). In order, include frontmatter, `# ADR: <title>`, filing date, decision owner, origin, storage path, `Context`, `Decision`, and `Consequences`. Put the option table (`Option`, `Summary`, `Result`, `Rationale`) in Decision. Consequences must cover additions, existing impact, future constraints, and costs or limitations. Include `Related records` when applicable. Keep the generated footer before any supersession notice. When rendering Jinja, use `StrictUndefined` and `keep_trailing_newline=True`.
 
 ## Review
 
-1. Can someone explain why the decision was made without reading the implementation diff? Check the decisive constraint against the evidence cited.
-2. Check that alternatives were viable at the time, and that consequences include costs as well as benefits.
-3. Verify the status against the owner's decision. For a replacement, follow the links in both directions and ensure the old rationale remains intact.
+1. Check the filename, recorded path, metadata and section order. Verify confirmation against the owner's approval, not the status of an implementation PR.
+2. Check each option against the constraints and evidence available at the time. Can the reader tell why one was chosen and what cost was accepted?
+3. Follow related and supersession links. Compare an already confirmed record with the approved version: the only permitted addition is its terminal supersession notice.
