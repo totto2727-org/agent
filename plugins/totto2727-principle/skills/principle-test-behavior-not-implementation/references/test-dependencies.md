@@ -6,7 +6,7 @@ Choose dependencies by what the test exercises, not by whether someone calls it 
 
 For example, a Vitest test imports a function or mounts a component. This includes Vitest Browser Mode with the Playwright provider: running the component in a browser does not turn it into a whole-application test.
 
-If a dependency can be created for each test, pass a fresh instance to the code under test. For example, give a repository its own in-memory database and dispose of it after the test. If the behavior depends on a feature of the production database engine, use an isolated instance of that engine instead.
+If a dependency can be created per test, give each test its own instance and dispose of it afterward. An in-memory database is sufficient when it implements the behavior the test exercises. If the behavior depends on the production engine, such as PostgreSQL locking, use an isolated instance of that engine instead. [Testcontainers](https://testcontainers.com/) can start a disposable database for the test.
 
 If an external service cannot be provisioned per test, choose the mock by which layer is under test:
 
@@ -23,4 +23,4 @@ Drive the deployed application through its URL. The test exercises the connectio
 
 ### The target is a locally reproduced environment
 
-Start the application locally and connect its dependencies by default. If a production-like service is easy to run locally, connect to that real instance instead of mocking it. For example, if production uses PostgreSQL and it runs readily on the developer's machine, point the application at local PostgreSQL rather than mocking database calls. A remote instance isolated per developer or branch is also suitable when a local instance is impractical. Using a remote database does not make the local application a remote deployment. If a service cannot be connected, replace only its adapter in the local test configuration. The test does not verify integration with that service.
+Start the application locally and connect its dependencies by default. If a production-like service is easy to run locally, connect to that real instance instead of mocking it. For example, if production uses PostgreSQL, point the application at a local PostgreSQL instance. Use an existing isolated instance or start a disposable one with Testcontainers for the test run; a container per browser scenario is not required. A remote instance isolated per developer or branch is also suitable when a local instance is impractical. Using a remote database does not make the local application a remote deployment. If a service cannot be connected, replace only its adapter in the local test configuration. The test does not verify integration with that service.
