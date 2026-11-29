@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/8efee12fc8f9399b091e286564cfaa412d9cccbe/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/6bb3990c53eeb372ab0259407a153ede8051791c/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -52,7 +52,7 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 ### `totto2727-engineering` (8)
 
 - [arena](../plugins/totto2727-engineering/skills/arena/SKILL.md): Keep the same brief, at least two candidates, blind per-criterion review, parent choice, graft, and verification. Short proposals may use native subagents. Isolate writable implementations with Orca. Honor model constraints and report any dropout or missing independent judge.
-- [figure-it-out](../plugins/totto2727-engineering/skills/figure-it-out/SKILL.md): Keep framing, workflow design, the hypothesis loop, decision trail, and final proof. Link to the relevant principles and to the worker selection guide instead of Cursor’s subagent instructions. An architecture decision needs an arena only when it is large or contested.
+- [figure-it-out](../plugins/totto2727-engineering/skills/figure-it-out/SKILL.md): Use one plan when no single playbook covers the task or several phases need a shared verification order. Keep framing, workflow design, the hypothesis loop, decision trail, and final proof. Link to the relevant principles and to the worker selection guide instead of Cursor’s subagent instructions. An architecture decision needs an arena only when it is large or contested.
 - [interrogate](../plugins/totto2727-engineering/skills/interrogate/SKILL.md): Give independent reviewers the same diff and intended behavior rather than a Cursor agent type. Distinguish reproducible failures from unverified risks; for security findings, request defensive evidence and mitigation.
 - [no-comments](../plugins/totto2727-engineering/skills/no-comments/SKILL.md): The [Comment Sicko brief](../plugins/totto2727-engineering/skills/no-comments/references/comment-sicko.md) is read-only. Only the parent edits the scoped diff. Fix the reason for a safety suppression rather than deleting the directive, and report unverified constraints separately.
 - [swarm](../plugins/totto2727-engineering/skills/swarm/SKILL.md): Record the harness, effective model, owned paths, and completion evidence for each assignment. Use native subagents for short reads under one owner and isolate separately owned writes in Orca. A terminal launch is not a worker result.
@@ -84,7 +84,7 @@ The import placed [typescript-best-practices in `totto2727-js`](https://github.c
 
 These changes belong to `poteto-mode`, not to separate local skills:
 
-- [Playbooks](../plugins/totto2727-workflow/skills/poteto-mode/playbooks/): Keep all 22 task entry points. Feature work keeps the upstream decomposition questions, design, implementation, and delivery stages. Isolate independently owned changes instead of fanning out every step. The skill-authoring playbook uses `write-skill` for the document itself. Investigation, debugging, performance, and visual checks use a driver for the affected surface. Evaluation verifies independent models and authorized evidence instead of assuming a Cursor session. Autonomous runs check whether the host can wait or wake; pause, cleanup, publication, and merge instructions distinguish an available command from permission to use it.
+- [Playbooks](../plugins/totto2727-workflow/skills/poteto-mode/playbooks/): Keep all 22 task entry points. Feature work keeps the upstream decomposition questions, design, implementation, and delivery stages. Isolate independently owned changes instead of fanning out every step. The skill-authoring playbook uses `write-skill` for the document itself. Investigation, debugging, performance, and visual checks use a driver for the affected surface. Evaluation verifies independent models and authorized evidence instead of assuming a Cursor session. A small bug fix stays with one owner. Autonomous runs continue in the foreground while the next step is actionable and use wait or wake only for an external event. Pause, cleanup, publication, and merge instructions distinguish an available command from permission to use it.
 - [Worker brief](../plugins/totto2727-workflow/skills/poteto-mode/worker.md) and [Orca, Codex, and Jcode adapters](../plugins/totto2727-workflow/skills/poteto-mode/references/): Separate a supervised assignment, a session handoff, and a shell command. Verify the host and workspace, isolate writes, and require evidence appropriate to the selected route.
 - [PR watcher](../plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr/): Keep option descriptions and defaults in `--help`. Remove runtime installation. Use Bun's argument parser and the approved `gh` on `PATH`. Separate GitHub response decoding, pagination, queue and deadline handling, and verdict selection; retain tests for observable CLI output, retry behavior, and ordered PR stacks.
 - [Worktree audit](../plugins/totto2727-workflow/skills/poteto-mode/scripts/worktree-audit.sh): Report worktree size and HEAD age, largest first, without modifying the worktrees. The cleanup playbook also checks the forge and active Orca workspaces before proposing removal; the audit itself does not authorize deletion.
@@ -103,7 +103,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=8efee12fc8f9399b091e286564cfaa412d9cccbe
+reviewed=6bb3990c53eeb372ab0259407a153ede8051791c
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
