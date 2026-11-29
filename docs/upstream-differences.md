@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/f432f5d6c7cef7dbeca80cee11477f9ced669193/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/b7597ea4d3e24b5533a0de5c3f870e078b067ea1/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -73,7 +73,7 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 
 ### `totto2727-documentation` (2)
 
-- [technical-writing](../plugins/totto2727-documentation/skills/technical-writing/SKILL.md): Apply the ASD-STE100 Issue 9 baseline and an explicit exception policy to English developer prose. Route artifact-specific rules, templates, and reviews to [write-readme](../plugins/totto2727-documentation/skills/write-readme/SKILL.md) (including executable MoonBit READMEs), [write-agents-md](../plugins/totto2727-documentation/skills/write-agents-md/SKILL.md), [write-adr](../plugins/totto2727-documentation/skills/write-adr/SKILL.md), or [write-skill](../plugins/totto2727-documentation/skills/write-skill/SKILL.md). All four use `technical-writing` as their common baseline. The last combines authoring with the former `review-skill` assessments. Use bullets for parallel rules instead of line breaks and numbers for ordered procedures. The first three document skills carry the [strict pre-simplification templates](https://github.com/totto2727-org/agent/tree/142e362be727201bbaff5ed05482842a9850898f/plugins/totto2727-coding/skills/share-artifact), with updated attribution links. Delegate mechanical checks to `audit-english-docs` rather than duplicating them in the writing workflow.
+- [technical-writing](../plugins/totto2727-documentation/skills/technical-writing/SKILL.md): Retain the seven upstream STE drafting bullets verbatim. Add Issue 9 and its dictionary as the primary authority, and preserve required headings, identifiers, commands, and quotations while editing the surrounding prose. Route artifact-specific rules, templates, and reviews to [write-readme](../plugins/totto2727-documentation/skills/write-readme/SKILL.md) (including executable MoonBit READMEs), [write-agents-md](../plugins/totto2727-documentation/skills/write-agents-md/SKILL.md), [write-adr](../plugins/totto2727-documentation/skills/write-adr/SKILL.md), or [write-skill](../plugins/totto2727-documentation/skills/write-skill/SKILL.md). All four use `technical-writing` as their common baseline. The last combines authoring with the former `review-skill` assessments. Use bullets for parallel rules instead of line breaks and numbers for ordered procedures. The first three document skills carry the [strict pre-simplification templates](https://github.com/totto2727-org/agent/tree/142e362be727201bbaff5ed05482842a9850898f/plugins/totto2727-coding/skills/share-artifact), with updated attribution links. Delegate mechanical checks to `audit-english-docs` rather than duplicating them in the writing workflow.
 - No substantive change: `unslop`, including its original rule IDs and gaps.
 
 ### Not distributed (1)
@@ -93,7 +93,7 @@ These changes belong to `poteto-mode`, not to separate local skills:
 
 These relationships explain where pstack is used; they do not count as changes to upstream skill files.
 
-- [`audit-english-docs`](../plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md) reads the controlled-English and exception policy in `technical-writing`. In turn, `technical-writing` sends an audit to that local skill.
+- [`audit-english-docs`](../plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md) uses the drafting baseline in `technical-writing` and owns rule-by-rule verification, dictionary evidence, and exception review. Writers can apply the seven drafting rules without loading the evaluator.
 - [`visual-explainer-ja`](../plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) can take a draft from the relevant pstack workflow and render the report in Japanese. It is not a fork of a pstack renderer.
 - [`totto2727-profile`](../plugins/totto2727-profile/skills/totto2727-profile/SKILL.md) selects pstack for substantial work and its recap, technical writing, or formal statechart workflow for document tasks. That preference does not modify those upstream skills.
 
@@ -103,7 +103,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=f432f5d6c7cef7dbeca80cee11477f9ced669193
+reviewed=b7597ea4d3e24b5533a0de5c3f870e078b067ea1
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
