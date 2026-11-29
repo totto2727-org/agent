@@ -109,7 +109,7 @@ Decision guides for task graphs, recurring jobs, and Git ignore scopes.
 
 ### [totto2727-principle](plugins/totto2727-principle/plugin.json)
 
-pstack principles for design, implementation, and verification.
+Principles for design, implementation, and verification.
 
 | Skill                                                                                                                                                | Refers to                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -130,6 +130,7 @@ pstack principles for design, implementation, and verification.
 | [principle-model-the-domain](plugins/totto2727-principle/skills/principle-model-the-domain/SKILL.md)                                                 | None                                  |
 | [principle-never-block-on-the-human](plugins/totto2727-principle/skills/principle-never-block-on-the-human/SKILL.md)                                 | None                                  |
 | [principle-outcome-oriented-execution](plugins/totto2727-principle/skills/principle-outcome-oriented-execution/SKILL.md)                             | None                                  |
+| [principle-preserve-verification-integrity](plugins/totto2727-principle/skills/principle-preserve-verification-integrity/SKILL.md)                   | None                                  |
 | [principle-prove-it-works](plugins/totto2727-principle/skills/principle-prove-it-works/SKILL.md)                                                     | None                                  |
 | [principle-redesign-from-first-principles](plugins/totto2727-principle/skills/principle-redesign-from-first-principles/SKILL.md)                     | None                                  |
 | [principle-separate-before-serializing-shared-state](plugins/totto2727-principle/skills/principle-separate-before-serializing-shared-state/SKILL.md) | None                                  |
