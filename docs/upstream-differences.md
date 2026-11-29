@@ -25,7 +25,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/6e5abecb6975003564fd4ad0431e21fc6d9ddd1b/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/0f3606d9d66c4acdd27c6e1eeb6bdd27f20f37d9/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
 
 ### `totto2727-principle` (24)
@@ -103,7 +103,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=6e5abecb6975003564fd4ad0431e21fc6d9ddd1b
+reviewed=0f3606d9d66c4acdd27c6e1eeb6bdd27f20f37d9
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
