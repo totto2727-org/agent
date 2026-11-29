@@ -21,7 +21,7 @@ Write so a tired engineer understands on the first read.
 
 ## Pick the mode first (Diátaxis)
 
-For artifact-specific rules, templates, and review, choose [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
+This skill owns the common writing and review baseline. For an artifact-specific template and checks, use only the matching guide: [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
 
 One document, one mode. Don't mix modes. Split and link instead.
 

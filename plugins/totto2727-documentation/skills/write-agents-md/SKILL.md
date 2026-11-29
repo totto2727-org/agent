@@ -5,6 +5,8 @@ description: Write or review AGENTS.md instructions for an agent changing a repo
 
 # Write AGENTS.md
 
+Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for instructions that apply inside a checkout.
+
 ## Rules
 
 Record what changes how an agent works **in this checkout**: the environment, where a command runs, which file owns generated output, or an action that requires approval. Keep shared instructions at the root and only package-specific differences in nested guides. Link a specialized procedure from the task that needs it rather than requiring it on every edit.

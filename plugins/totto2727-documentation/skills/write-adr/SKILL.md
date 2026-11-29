@@ -5,6 +5,8 @@ description: Write or review an architecture decision record explaining a choice
 
 # Write an architecture decision record
 
+Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for a historical decision record.
+
 ## Rules
 
 Record one decision, what forced the choice, and why the owner preferred it to realistic alternatives. Use the repository's ADR location, numbering, and approval convention. Without a convention, use `docs/adr/YYYY-MM-DD-short-title.md`. A proposal stays proposed until the decision owner accepts it. When an accepted decision changes, link a superseding record rather than rewriting its original rationale.

@@ -68,10 +68,10 @@ Developer documentation, artifact templates, documentation quality checks, and s
 | [technical-writing](plugins/totto2727-documentation/skills/technical-writing/SKILL.md)     | `audit-english-docs`, `unslop`, `write-adr`, `write-agents-md`, `write-readme`, `write-skill` |
 | [unslop](plugins/totto2727-documentation/skills/unslop/SKILL.md)                           | None                                                                                          |
 | [visual-explainer-ja](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) | None                                                                                          |
-| [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md)                     | None                                                                                          |
-| [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md)         | None                                                                                          |
-| [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md)               | None                                                                                          |
-| [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md)                 | None                                                                                          |
+| [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md)                     | `technical-writing`                                                                           |
+| [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md)         | `technical-writing`                                                                           |
+| [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md)               | `technical-writing`                                                                           |
+| [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md)                 | `technical-writing`                                                                           |
 
 ### [totto2727-engineering](plugins/totto2727-engineering/plugin.json)
 

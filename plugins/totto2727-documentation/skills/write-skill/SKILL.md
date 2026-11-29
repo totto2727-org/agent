@@ -5,6 +5,8 @@ description: Write or review an Agent Skill's SKILL.md, including its activation
 
 # Write an Agent Skill
 
+Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. Apply its prose guidance to instructions, not to the spelling or syntax of required metadata.
+
 ## Rules
 
 - **Format and activation:** Follow the [Agent Skills specification](https://agentskills.io/specification). Match `name` to the skill directory. Describe the task, when the skill helps, and the distinction from its nearest neighbor. Do not advertise capabilities the body cannot deliver.

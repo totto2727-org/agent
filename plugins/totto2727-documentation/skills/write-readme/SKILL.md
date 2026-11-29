@@ -5,6 +5,8 @@ description: Write or review README.md or an executable MoonBit README.mbt.md th
 
 # Write a README
 
+Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. The rules below specialize it for a project's public entry point.
+
 ## Rules
 
 Write for someone deciding whether and how to use the project, not someone maintaining its internals. Show one supported route from installation to an observable result. Put each prerequisite before the step that needs it. Present alternative installation methods as choices, not successive steps. Follow the project's template. If `README.md` points to or is generated from an executable `README.mbt.md`, edit the canonical MoonBit document instead of maintaining the example twice. Use the spelling and case in the checkout.
