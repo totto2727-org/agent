@@ -46,10 +46,19 @@ One document, one mode. Don't mix modes. Split and link instead.
 
 Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose. The style advice in this skill comes second.
 
-- Preserve required headings, public identifiers, commands, and exact quotations. Review the prose around them.
-- If you cannot verify a rule or dictionary entry, report the missing evidence rather than guessing.
-- Before proposing an exception, try a compliant formulation and check the permitted uses. If an operational requirement still prevents compliance, submit the issue, rule, exact passage, conflict, and smallest alternative for approval.
-- Use [audit-english-docs](../audit-english-docs/SKILL.md) for the checks. Neither a clean result nor an approved exception establishes unqualified compliance.
+Use these rules when drafting:
+
+- One instruction per sentence. One thought per sentence everywhere else.
+- Split instructions longer than about 20 words and other sentences longer than about 25.
+- Put the warning or condition before the step it guards.
+- Keep "the" and "a".
+- Give each word one meaning, and pick one word per action.
+- Write procedures as direct commands, never as narration and never in the passive.
+- Avoid "-ing" words where you can.
+
+Preserve required headings, public identifiers, commands, and exact quotations. Apply the writing rules to the prose around them.
+
+Use [audit-english-docs](../audit-english-docs/SKILL.md) to verify individual rules, check dictionary evidence, and review proposed exceptions.
 
 ## Leave no sentence open to two readings (Global English)
 

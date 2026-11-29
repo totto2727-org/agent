@@ -7,7 +7,7 @@ compatibility: Node.js 22 or later. Semantic evaluation additionally requires cu
 
 # Documentation Quality
 
-Use the [controlled-English baseline and exception policy](../technical-writing/SKILL.md#controlled-english-for-developer-documentation) when auditing English prose.
+Use the [controlled-English writing rules](../technical-writing/SKILL.md#controlled-english-for-developer-documentation) when auditing English prose.
 
 > [!IMPORTANT]
 > The rule catalog maps the 53 numbered writing rules in ASD-STE100 Issue 9 to local checks or explicit counting dependencies.
@@ -49,6 +49,8 @@ The [rule index](references/rules.md) separates standard-derived guidance from s
 Open its linked guide only when interpreting a finding or resolving applicability.
 Supplementary rules cover audience boundaries, substantive representations, navigation, and visual roles that the language standard does not itself settle.
 Do not restate these supplements as new STE requirements.
+
+Before proposing an exception, try a compliant formulation and check the standard's permitted uses. If an operational requirement still prevents compliance, submit the edition, rule, exact passage, conflict, and smallest alternative for approval. A local exception does not establish unqualified compliance.
 
 ## Scripted and semantic evaluation
 
