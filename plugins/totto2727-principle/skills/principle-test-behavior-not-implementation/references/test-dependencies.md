@@ -1,6 +1,6 @@
 # Test dependency boundaries
 
-Choose dependencies by what the test starts, not by whether someone calls it an integration or end-to-end test.
+Choose dependencies by what the test exercises, not by whether someone calls it an integration or end-to-end test.
 
 ## The test calls the code directly
 
@@ -13,6 +13,10 @@ If an external service cannot be provisioned per test, choose the mock by which 
 
 ## The test drives a running application
 
-The application can run locally or in a remote test environment. For example, Playwright can drive either through the browser.
+### The target is a remote deployment
 
-When starting the application locally, connect all dependencies by default. Prefer local services. A remote test instance isolated per developer or branch is also suitable. If a service genuinely cannot be connected, replace only its adapter in the local test configuration and keep the rest connected. The test then verifies the application's behavior, not its integration with that service.
+Drive the deployed application through its URL. The test exercises the connections already configured for that deployment; it does not choose endpoints or replace adapters. This is still a deployment test if the browser runs on a developer's machine.
+
+### The target is a locally reproduced environment
+
+Start the application locally and connect its dependencies by default. Prefer local services; a remote instance isolated per developer or branch is also suitable. Using a remote database does not make the local application a remote deployment. If a service cannot be connected, replace only its adapter in the local test configuration. The test does not verify integration with that service.
