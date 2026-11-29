@@ -25,11 +25,10 @@ Language notes: [TypeScript](references/typescript.md) · [TypeScript with Effec
 | Boundary validation                     | Decode RPC, config, and persisted data where they enter. Handle rejected input there and pass the validated value inward. Choose unknown-field and persisted-version behavior according to the actual contract. |
 | Schema-derived types                    | When a protocol, schema, or generated model owns a shape, derive or project from it. Do not maintain an independent interface for the same fields.                                                              |
 | Named arguments                         | Make swappable arguments distinguishable at the call site: labeled arguments, a record, or distinct types. Keep positional calls when already clear or a measured hot path warrants them.                       |
-| Real tests                              | Exercise the real constructor, decoder, or framework test runtime, including resource cleanup where relevant. For UI behavior, verify a running build. Mock only the dependency you cannot run locally.         |
 | Structured telemetry                    | Emit a named event with enough structured context to find a failure by ID or operation. Use the application logger, not ad hoc console output.                                                                  |
 
 ## Example: a review that requests changes
 
 A draft may have no reasons, so an ordinary list is enough. A submitted request for changes must have at least one nonblank reason. These are two different guarantees: a first item plus a tail rules out an empty list; a checked constructor for each reason rules out blank text. Approval carries no rejection reasons. A valid request for changes is a review outcome, not a failure to perform the review.
 
-A wire payload can have the right tag and still contain `reasons: [42]`. Test the real decoder with that input, the constructor with whitespace, and the success path with one valid reason. A useful diagnostic identifies the review and failing field rather than dumping the raw payload. The [MoonBit example](references/moonbit.md) implements the two guarantees separately.
+A wire payload can have the right tag and still contain `reasons: [42]`. The decoder rejects that payload, the constructor rejects blank text, and a single valid reason is sufficient. A useful diagnostic identifies the review and failing field rather than dumping the raw payload. The [MoonBit example](references/moonbit.md) implements the two guarantees separately.
