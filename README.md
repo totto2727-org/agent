@@ -21,7 +21,7 @@ Install [`totto2727-setup`](plugins/totto2727-tools/skills/totto2727-setup/SKILL
 vpx skills add https://github.com/totto2727-org/agent --full-depth --skill totto2727-setup --agent universal --yes
 ```
 
-Use `--global` for a user-wide installation instead. To install from a PR or release, use `https://github.com/totto2727-org/agent.git#REF` with its branch, tag, or commit. Then ask the agent to use `totto2727-setup` to install the collection and its external skill dependencies in the same scope. To remove the collection, use the same skill and scope.
+Use `--global` for a user-wide installation instead. To bootstrap from another ref, use `https://github.com/totto2727-org/agent.git#REF` with its branch, tag, or commit. Then tell the agent what you want to do, for example: “Use `totto2727-setup` to set up Japanese HTML reports in this project.” The skill uses the map below to select the relevant `totto2727-*` plugins and installs only the selected skills and required external skills in the same scope. It can also remove named skills from that scope.
 
 ### Install one plugin instead
 
@@ -38,7 +38,7 @@ Replace `totto2727-workflow` with another package listed below. Omit `--all` to 
 For Japanese HTML reports, use [`visual-explainer-ja`](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) with the [Visual Explainer renderer](https://github.com/nicobailon/visual-explainer). Use [Diagram Design](https://github.com/cathrynlavery/diagram-design) for complex figures. Orca and the oo CLI supply their own skills.
 
 **Refers to** lists other skills in this repository linked or explicitly named in a skill or its reference material. These are reading paths, not automatic install dependencies. A cross-plugin link has a source fallback, so you can install a plugin alone.
-The [`totto2727-setup` skill](plugins/totto2727-tools/skills/totto2727-setup/SKILL.md) lists external skill sources and uses the Skills CLI directly. The [Oxlint library](https://github.com/totto2727-org/oxlint) owns its diagnostic guide. Installing a skill does not install the npm package or enable a preset.
+The [`totto2727-setup` skill](plugins/totto2727-tools/skills/totto2727-setup/SKILL.md) uses the Skills CLI to select skills for a purpose and lists external sources with their installation conditions. The [Oxlint library](https://github.com/totto2727-org/oxlint) owns its diagnostic guide. Installing a skill does not install the npm package or enable a preset.
 External tools are separate: the OpenConnector workflows use the configured `oo` CLI, Monid workflows use the Monid CLI, and hosted inference needs Cloudflare credentials. The mechanical documentation checks run locally. Only their optional semantic evaluation needs a configured inference service.
 
 ### [totto2727-communication](plugins/totto2727-communication/plugin.json)
@@ -147,9 +147,9 @@ Principles for design, implementation, and verification.
 
 Install and remove the skill collection and its external dependencies.
 
-| Skill                                                                      | Refers to             |
-| -------------------------------------------------------------------------- | --------------------- |
-| [totto2727-setup](plugins/totto2727-tools/skills/totto2727-setup/SKILL.md) | `visual-explainer-ja` |
+| Skill                                                                      | Refers to                               |
+| -------------------------------------------------------------------------- | --------------------------------------- |
+| [totto2727-setup](plugins/totto2727-tools/skills/totto2727-setup/SKILL.md) | `decision-model`, `visual-explainer-ja` |
 
 ### [totto2727-verification](plugins/totto2727-verification/plugin.json)
 
