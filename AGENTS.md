@@ -45,7 +45,7 @@
 
 ## Skill maintenance
 
-When changing `totto2727-setup`, check install and removal in a disposable home and project. Run `vp node --test tests/setup-ownership.test.mjs` for the removal boundaries; it must not touch the developer's installed skills. Verify external skill names and revisions in the bootstrap's `dependencies.json` when their sources change.
+When changing `totto2727-setup` commands or sources, verify them with the Skills CLI in a disposable scope, not the developer's installation.
 
 Use `totto2727-` for each plugin name and directory. Keep cross-language principles separate from document-specific procedures. Name first-party principles `principle-<decision>` and workflows for the action they perform (for example, `write-readme`). Keep upstream skill names and established product names.
 Write a short description that identifies the user task. For distinct workflows, link to the relevant reference at the point of choice instead of requiring every reader to follow every procedure.

@@ -28,11 +28,7 @@ Do not close the PR itself, delete the task, or reopen the cancelled task during
 
 ## Assignment by the next actual actor
 
-| Next action                                                                      | Intended member email         |
-| -------------------------------------------------------------------------------- | ----------------------------- |
-| AI is actively performing the work                                               | `2000.0727.hayato@gmail.com`  |
-| A human must review, make a concrete decision, or complete a manual prerequisite | `kaihatu.totto2727@gmail.com` |
-| Neither actor is acting and the task is backlog                                  | Unassigned                    |
+Use the active `AGENTS.md` for this workspace's default assignees. Do not infer an email if no mapping is configured.
 
 Base the choice on current evidence and the next actual action, not the PR's draft flag or an old `in_progress` state.
 A backlog idea does not require human assignment merely because design decisions could eventually be necessary.
@@ -40,7 +36,6 @@ When handing work to the human, state the specific review, decision, or manual a
 Do not substitute a list of all remaining todos for that concrete request.
 Reassess the assignment when the next actor changes.
 
-Resolve the email through `GET /api/workspaces/projektor` before assigning, as described in [task maintenance](../SKILL.md#maintain-tasks).
-Read the current membership rather than assuming that either account is available.
+Read the current workspace membership before assigning rather than assuming that either account is available.
 If the intended AI member is absent, report the blocked assignment without assigning the human as a substitute.
 Do not invite the AI account or change workspace access without explicit user approval.

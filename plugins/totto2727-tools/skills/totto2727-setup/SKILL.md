@@ -1,45 +1,21 @@
 ---
 name: totto2727-setup
-description: Install or uninstall the totto2727 skill collection and its external skill dependencies in one explicit project or user scope. Use for collection setup, dependency inventory, or safe removal, not for configuring Orca itself.
-compatibility: Requires Git, Node.js 22.20 or later, Vite+ vpx, and read access to the selected GitHub repositories.
+description: Install or remove the totto2727 skill collection and its external skills with the Skills CLI.
 ---
 
 # Manage the skill collection
 
-## Bootstrap and install
+Run `vpx skills` from the requested project root, or add `--global` for the user scope. Use `--agent universal` for the shared skills directory, or use the requested target. Check existing names with `vpx skills list` before changing them. Leave locally edited, shared, and host-provided skills alone.
 
-1. Confirm the target project root or global user scope, the first-party branch, tag, or commit, and the harness. Do not infer global scope from where this skill is installed. Use `universal` for the shared `.agents/skills` location, including Jcode, or `codex` for the Codex CLI target. This workflow does not install into private harness directories or change agent settings.
-2. If this skill is not installed, review the selected source and install **only the bootstrap**. From the intended project root, run the following command with `REF` set to the selected Git ref. For global scope, add `--global`. Do not replace an existing unrelated or locally modified bootstrap; inspect it first.
+- **Install:** Run `vpx skills add totto2727-org/agent --full-depth --skill '*' --agent universal --yes` for the collection. If an existing copy must be kept, select only the names to add instead of `'*'`. Add the external skills below by name with `vpx skills add <source> --full-depth --skill <name> --agent universal --yes` in the same scope and target.
+- **Remove:** Run `vpx skills remove <names> --agent universal --yes` in the same scope and target for the names confirmed for removal. Do not use a wildcard.
 
-   ```sh
-   vpx skills@1.9.0 add "totto2727-org/agent#$REF" --full-depth --skill totto2727-setup --agent universal --copy --yes
-   ```
+| Skill                 | Source                                                                                  | Role                                                                                                                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `visual-explainer`    | [nicobailon/visual-explainer](https://github.com/nicobailon/visual-explainer)           | Required renderer for [visual-explainer-ja](../visual-explainer-ja/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md)). |
+| `diagram-design`      | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design)         | Complex figures in Japanese HTML reports.                                                                                                                                                                      |
+| `typesafe-ai`         | [typesafe-ai/skills](https://github.com/typesafe-ai/skills)                             | Typed decision model design.                                                                                                                                                                                   |
+| `modern-web-guidance` | [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) | Browser guidance, including IME-safe submission.                                                                                                                                                               |
+| `cli-e2e`             | [totto2727-org/e2e](https://github.com/totto2727-org/e2e)                               | CLI tests with Caseyard.                                                                                                                                                                                       |
 
-3. Set `SETUP` to the installed `setup.mjs` next to this file. For a project copy it is `.agents/skills/totto2727-setup/setup.mjs`; for a global copy it is `$HOME/.agents/skills/totto2727-setup/setup.mjs`. Review the plan, then run the same selection with `install`:
-
-   ```sh
-   node "$SETUP" plan --scope project --agent universal
-   node "$SETUP" install --scope project --agent universal
-   ```
-
-   Use `--scope global` for user-wide installation. Omit `--ref` to use the exact first-party commit recorded for the installed bootstrap. To select a different trusted branch, tag, or commit explicitly, pass `--ref "$REF"` to both commands. Use the bootstrap and dependency manifest from the revision you intend to install. `plan` resolves the ref without writing skill or lock files.
-
-4. The plan discovers every first-party `plugins/totto2727-*/skills/*/SKILL.md` at that commit. It installs the named skills with `vpx skills add` at exact commits. Both the default and `--required-only` install the [Visual Explainer renderer](https://github.com/nicobailon/visual-explainer). The default also installs the conditional guides listed in the [dependency manifest](dependencies.json). Add `--required-only` to both commands to skip those guides. Scope always applies to dependencies as well as first-party skills.
-
-Setup never adopts an existing skill. It keeps same-source, same-pin entries; for other existing copies it stops before installing anything. Inspect the named skill and its origin. To reuse that copy without validating its pin or taking ownership, add `--keep NAME` explicitly. Do not resolve collisions by force or use `--all`, which can target unrelated harnesses. Repeating the same install does not rewrite already installed skills.
-
-## Scope-safe removal
-
-```sh
-node "$SETUP" uninstall --scope project --agent universal
-```
-
-Use the same root and scope as the install. Setup reads `.agents/totto2727-setup.json` under that root and runs `vpx skills remove` only for names it added there whose lock entries and files still match their receipts. It leaves pre-existing, modified, and CLI-retained shared skills alone. Use `--keep NAME` to release ownership of a skill another workflow now needs. If no receipt exists, nothing is removed. Never reconstruct a lost receipt from the current lock or remove a whole skills directory. Do not run another installer against the same scope concurrently. If a previous process was interrupted, inspect its output and lock before retrying; do not delete a live process's `.lock` file.
-
-A bootstrap installed separately in step 2 is deliberately not owned by the subsequent install. Leave it in place for the next setup. To remove it too, first verify that it is the bootstrap you explicitly installed, no other workflow needs it, and it has no user edits. Then run `vpx skills@1.9.0 remove totto2727-setup --agent universal --yes` in that project, or add `--global` for its global copy.
-
-## What counts as a dependency
-
-[The dependency manifest](dependencies.json) records the upstream sources and the skills that use them. Install only the named skills, not every sibling in their repositories. Installing a diagnostic guide does not install its linter or change a project's lint preset. The [Vite+ guide](https://viteplus.dev/guide/) is documentation, not another skill dependency.
-
-[Orca](https://orca.dev/) and the [oo CLI](https://github.com/oomol-lab/oo-cli) supply their own skills automatically. They are outside this setup's install and removal scope. Use the [official Monid skill](https://monid.ai/SKILL.md) directly for its CLI; this collection does not install a namesake wrapper.
+For a minimal install, add only `visual-explainer` from this table. Orca and `oo` provide their own skills. Do not install or remove those through this workflow.

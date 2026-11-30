@@ -1,6 +1,6 @@
 # Reconcile open pull requests
 
-Use this procedure when the user requests PR tracking or an audit, within the authorized repository and workspace scope.
+Use this procedure for requested PR tracking or an audit within the authorized repository and workspace scope.
 A PR needs at least one corresponding task, not exactly one task per PR.
 One task may cover several PRs when their actual work belongs to the same scope.
 
