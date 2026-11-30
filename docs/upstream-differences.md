@@ -8,7 +8,11 @@
 
 ## Retained differences
 
-Retired upstream skill: `typescript-best-practices`. The TypeScript-specific entry point and its `.ts`/`.tsx` path rules are not distributed. `domain-type-modeling` adapts 15 topics without that file filter. The testing principle owns the remaining topic, choosing test dependencies. Of the 59 imported skills, the other 58 retain their upstream names and MIT notices.
+Retired upstream skill: `typescript-best-practices`. The TypeScript-specific entry point and its `.ts`/`.tsx` path rules are not distributed. `domain-type-modeling` adapts 15 topics without that file filter. The testing principle owns the remaining topic, choosing test dependencies.
+
+Retired upstream skill: `make-bot-ui`. For local Bot operations, use Orca's UI and built-in automations for scheduled or manual runs. The collection does not provide a custom UI or a local server that forwards actions to a webhook.
+
+The other 57 imported skills retain their upstream names and MIT notices.
 
 | Area                    | Local choice and operational effect                                                                                                                                                                                                                                                                                                  |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,8 +29,8 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/6bb3990c53eeb372ab0259407a153ede8051791c/plugins) distributes 58 of the 59 upstream skills across six plugins. Of those 58, 24 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
-Copying the upstream MIT notice into each skill is a shared packaging change, not 58 separate adaptations.
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/62a2ecbaa66d905123087f692bda0b717cfb019b/plugins) distributes 57 of the 59 upstream skills across six plugins. Of those 57, 23 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+Copying the upstream MIT notice into each distributed skill is a shared packaging change.
 
 ### `totto2727-principle` (24)
 
@@ -38,10 +42,9 @@ Copying the upstream MIT notice into each skill is a shared packaging change, no
 - [principle-explain-the-number](../plugins/totto2727-principle/skills/principle-explain-the-number/SKILL.md): Link-only change. A canonical source link makes `benchmark-checklist` reachable when its plugin is not installed; the measurement procedure is unchanged.
 - No substantive change: `principle-attack-the-premise`, `principle-boundary-discipline`, `principle-build-the-lever`, `principle-encode-lessons-in-structure`, `principle-experience-first`, `principle-fix-root-causes`, `principle-guard-the-context-window`, `principle-laziness-protocol`, `principle-make-operations-idempotent`, `principle-minimize-reader-load`, `principle-model-the-domain`, `principle-never-block-on-the-human`, `principle-outcome-oriented-execution`, `principle-prove-it-works`, `principle-redesign-from-first-principles`, `principle-separate-before-serializing-shared-state`, `principle-sequence-verifiable-units`, `principle-subtract-before-you-add`.
 
-### `totto2727-workflow` (8)
+### `totto2727-workflow` (7)
 
 - [automate-me](../plugins/totto2727-workflow/skills/automate-me/SKILL.md): Retain the evidence window, cross-session comparison, interview, drafting, and user evaluation. Limit evidence to authorized workspace sessions or user-supplied examples. Edit maintained sources; private examples and the result are not published by drafting the skill.
-- [make-bot-ui](../plugins/totto2727-workflow/skills/make-bot-ui/SKILL.md): Keep the upstream path from a button through a local server to a webhook-triggered bot. Use Orca’s automation card instead of the vendor-specific setup. Test on loopback with a stub first. Keep credentials on the server and obtain authorization for live delivery and network exposure separately.
 - [poteto-help](../plugins/totto2727-workflow/skills/poteto-help/SKILL.md): Keep the task-to-skill routes, close calls, prompt examples, and advice for a drifting session. Replace Cursor configuration with Orca readiness, and point the retired TypeScript route to `domain-type-modeling`. The [prompt guide and recipes](../plugins/totto2727-workflow/skills/poteto-help/references/) support that choice without launching a worker or changing settings.
 - [poteto-mode](../plugins/totto2727-workflow/skills/poteto-mode/SKILL.md): Keep the upstream principle triggers, autonomy and worker rules, playbook index, and reply guidance. Link to each principle’s owner. Use native Codex or Jcode delegation for short investigations under one owner, and supervised Orca for independent ownership or worktrees. See [playbooks and executable adaptations](#playbooks-and-executable-adaptations) below.
 - [recall](../plugins/totto2727-workflow/skills/recall/SKILL.md): Reconstruct context from authorized, workspace-scoped history and shared records. Verify claims against current Git, PR, or ticket state. Use a supplied handoff and identify missing history when the runtime cannot provide it.
@@ -103,13 +106,13 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=6bb3990c53eeb372ab0259407a153ede8051791c
+reviewed=62a2ecbaa66d905123087f692bda0b717cfb019b
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
 ```
 
-Substitute any plugin and skill above. Use the original `totto2727-js` path for the retired skill. Use `HEAD` instead of the reviewed revision to see changes made after this record. The raw diff intentionally includes formatting, file additions, deletions, and mode changes that the summaries do not enumerate.
+Substitute any plugin and skill above. For a retired skill, use its path at the import revision: `plugins/totto2727-js/skills/typescript-best-practices/` or `plugins/totto2727-workflow/skills/make-bot-ui/`. Use `HEAD` instead of the reviewed revision to see changes made after this record. The raw diff intentionally includes formatting, file additions, deletions, and mode changes that the summaries do not enumerate.
 When updating an imported skill, update its entry with the implementation. When reviewing the inventory, advance the reviewed revision to the commit containing the verified skill trees. Move the entry when ownership changes, and retain the previous path for a retirement or rename. Do not add unrelated first-party skills to this inventory.
 
 ## Evaluate an upstream change
