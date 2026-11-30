@@ -140,6 +140,7 @@ Principles for design, implementation, and verification.
 | [principle-sequence-verifiable-units](plugins/totto2727-principle/skills/principle-sequence-verifiable-units/SKILL.md)                               | None                                  |
 | [principle-subtract-before-you-add](plugins/totto2727-principle/skills/principle-subtract-before-you-add/SKILL.md)                                   | None                                  |
 | [principle-test-behavior-not-implementation](plugins/totto2727-principle/skills/principle-test-behavior-not-implementation/SKILL.md)                 | None                                  |
+| [principle-track-fork-divergence](plugins/totto2727-principle/skills/principle-track-fork-divergence/SKILL.md)                                       | None                                  |
 | [principle-type-system-discipline](plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)                                     | `domain-type-modeling`                |
 
 ### [totto2727-tools](plugins/totto2727-tools/plugin.json)
