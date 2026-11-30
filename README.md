@@ -103,12 +103,12 @@ Monid/TinyFish research, cost-aware Cloudflare AI inference and typed Decision M
 
 Decision guides for domain types, task graphs, recurring jobs, and Git ignore scopes.
 
-| Skill                                                                                    | Refers to                          |
-| ---------------------------------------------------------------------------------------- | ---------------------------------- |
-| [domain-type-modeling](plugins/totto2727-knowledge/skills/domain-type-modeling/SKILL.md) | `principle-type-system-discipline` |
-| [git-excludes](plugins/totto2727-knowledge/skills/git-excludes/SKILL.md)                 | None                               |
-| [scheduling](plugins/totto2727-knowledge/skills/scheduling/SKILL.md)                     | None                               |
-| [task-runner](plugins/totto2727-knowledge/skills/task-runner/SKILL.md)                   | `git-excludes`                     |
+| Skill                                                                                    | Refers to                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [domain-type-modeling](plugins/totto2727-knowledge/skills/domain-type-modeling/SKILL.md) | `principle-type-system-discipline`, `principle-use-standard-format-types` |
+| [git-excludes](plugins/totto2727-knowledge/skills/git-excludes/SKILL.md)                 | None                                                                      |
+| [scheduling](plugins/totto2727-knowledge/skills/scheduling/SKILL.md)                     | None                                                                      |
+| [task-runner](plugins/totto2727-knowledge/skills/task-runner/SKILL.md)                   | `git-excludes`                                                            |
 
 ### [totto2727-principle](plugins/totto2727-principle/plugin.json)
 
@@ -142,6 +142,7 @@ Principles for design, implementation, and verification.
 | [principle-test-behavior-not-implementation](plugins/totto2727-principle/skills/principle-test-behavior-not-implementation/SKILL.md)                 | None                                  |
 | [principle-track-fork-divergence](plugins/totto2727-principle/skills/principle-track-fork-divergence/SKILL.md)                                       | None                                  |
 | [principle-type-system-discipline](plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)                                     | `domain-type-modeling`                |
+| [principle-use-standard-format-types](plugins/totto2727-principle/skills/principle-use-standard-format-types/SKILL.md)                               | None                                  |
 
 ### [totto2727-tools](plugins/totto2727-tools/plugin.json)
 

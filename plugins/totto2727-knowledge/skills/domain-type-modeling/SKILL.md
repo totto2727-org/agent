@@ -6,6 +6,7 @@ description: Design and review typed models, constructors, input decoders, and t
 # Domain type modeling
 
 These rules apply across languages. See [type-system discipline](../principle-type-system-discipline/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)) for the underlying principle.
+For URLs, paths, and dates, use [standard format types](../principle-use-standard-format-types/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-use-standard-format-types/SKILL.md)) rather than modeling the format again.
 
 Language notes: [TypeScript](references/typescript.md) · [TypeScript with Effect](references/effect.md) · [Rust](references/rust.md) · [MoonBit](references/moonbit.md).
 
