@@ -16,7 +16,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 Run Phase A steps 3 and 4 and Phase B of [arena](../arena/SKILL.md), with these changes. Use the configured reviewer models for this task. Copy the scope's uncommitted changes into each worktree. Use general-purpose reviewers. In place of the arena task and rationale, give each reviewer the scope, the intent, and this brief:
 
-> Identify a violation of the intended behavior. Prove each finding with a run against the real code, such as a failing test or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep the checks in your own worktree. Report the title, exact command, actual output, and the output the intent requires. Leave out claims you did not verify by running a check. For a security concern, use defensive tests and report a mitigation rather than developing or running an exploit. No findings is a valid result.
+> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. For a security concern, use defensive tests and report a mitigation rather than developing or running an exploit. No findings is a valid result.
 
 ## Verify
 
