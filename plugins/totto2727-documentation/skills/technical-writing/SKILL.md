@@ -42,7 +42,7 @@ One document, one mode. Don't mix modes. Split and link instead.
 - Use a numbered list for steps that must happen in order. Use bullets for parallel rules instead of separating them with line breaks. Keep connected prose in a paragraph. Introduce lists with a complete sentence and keep items parallel.
 - Code goes in code font. UI elements go in bold. Use serial commas. Drop "etc.".
 
-## Controlled English for developer documentation
+## Make statements load one at a time (STE rules)
 
 Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose. The style advice in this skill comes second.
 

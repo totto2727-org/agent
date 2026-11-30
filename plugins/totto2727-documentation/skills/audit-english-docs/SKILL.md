@@ -7,7 +7,7 @@ compatibility: Node.js 22 or later. Semantic evaluation additionally requires Vi
 
 # Documentation Quality
 
-Use the [controlled-English writing rules](../technical-writing/SKILL.md#controlled-english-for-developer-documentation) when auditing English prose.
+Use the [controlled-English writing rules](../technical-writing/SKILL.md#make-statements-load-one-at-a-time-ste-rules) when auditing English prose.
 
 > [!IMPORTANT]
 > The rule catalog maps the 53 numbered writing rules in ASD-STE100 Issue 9 to local checks or explicit counting dependencies.

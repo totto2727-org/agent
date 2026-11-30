@@ -12,6 +12,7 @@ Each discovery stub selects the executable and loads its version-matched guide. 
 | Run a shell command                        | Use a fresh terminal you own. Collect the output and exit status before closing it. A CLI process is not a supervised worker.                                                                    |
 
 Check the absolute checkout, not just its display name. A nested checkout can resolve to its registered parent.
+For a new worker, use the user's chosen registered agent ID. If none was specified and the execution host is unchanged, pass the parent's agent ID as the host guide specifies. For a different host with no agent choice, ask which registered agent to use. An existing terminal is a separate route, not an agent default.
 Keep independent writers in separate worktrees or give them disjoint outputs. If a particular harness, model, or effort is required, verify it on that host. Report an unavailable route instead of silently substituting another.
 If a start has an uncertain result, resolve it through the guide before retrying. Do not start another writer on the same files while the first may still be running.
 

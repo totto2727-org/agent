@@ -114,35 +114,35 @@ Decision guides for domain types, task graphs, recurring jobs, and Git ignore sc
 
 Principles for design, implementation, and verification.
 
-| Skill                                                                                                                                                | Refers to                             |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| [principle-attack-the-premise](plugins/totto2727-principle/skills/principle-attack-the-premise/SKILL.md)                                             | None                                  |
-| [principle-boundary-discipline](plugins/totto2727-principle/skills/principle-boundary-discipline/SKILL.md)                                           | None                                  |
-| [principle-build-the-lever](plugins/totto2727-principle/skills/principle-build-the-lever/SKILL.md)                                                   | None                                  |
-| [principle-encode-lessons-in-structure](plugins/totto2727-principle/skills/principle-encode-lessons-in-structure/SKILL.md)                           | None                                  |
-| [principle-exhaust-the-design-space](plugins/totto2727-principle/skills/principle-exhaust-the-design-space/SKILL.md)                                 | None                                  |
-| [principle-experience-first](plugins/totto2727-principle/skills/principle-experience-first/SKILL.md)                                                 | None                                  |
-| [principle-explain-the-number](plugins/totto2727-principle/skills/principle-explain-the-number/SKILL.md)                                             | `benchmark-checklist`                 |
-| [principle-fix-root-causes](plugins/totto2727-principle/skills/principle-fix-root-causes/SKILL.md)                                                   | None                                  |
-| [principle-foundational-thinking](plugins/totto2727-principle/skills/principle-foundational-thinking/SKILL.md)                                       | `principle-sequence-verifiable-units` |
-| [principle-guard-the-context-window](plugins/totto2727-principle/skills/principle-guard-the-context-window/SKILL.md)                                 | None                                  |
-| [principle-laziness-protocol](plugins/totto2727-principle/skills/principle-laziness-protocol/SKILL.md)                                               | None                                  |
-| [principle-make-operations-idempotent](plugins/totto2727-principle/skills/principle-make-operations-idempotent/SKILL.md)                             | None                                  |
-| [principle-migrate-callers-then-delete-legacy-apis](plugins/totto2727-principle/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md)   | None                                  |
-| [principle-minimize-reader-load](plugins/totto2727-principle/skills/principle-minimize-reader-load/SKILL.md)                                         | None                                  |
-| [principle-model-the-domain](plugins/totto2727-principle/skills/principle-model-the-domain/SKILL.md)                                                 | None                                  |
-| [principle-never-block-on-the-human](plugins/totto2727-principle/skills/principle-never-block-on-the-human/SKILL.md)                                 | None                                  |
-| [principle-outcome-oriented-execution](plugins/totto2727-principle/skills/principle-outcome-oriented-execution/SKILL.md)                             | None                                  |
-| [principle-preserve-verification-integrity](plugins/totto2727-principle/skills/principle-preserve-verification-integrity/SKILL.md)                   | None                                  |
-| [principle-prove-it-works](plugins/totto2727-principle/skills/principle-prove-it-works/SKILL.md)                                                     | None                                  |
-| [principle-redesign-from-first-principles](plugins/totto2727-principle/skills/principle-redesign-from-first-principles/SKILL.md)                     | None                                  |
-| [principle-separate-before-serializing-shared-state](plugins/totto2727-principle/skills/principle-separate-before-serializing-shared-state/SKILL.md) | None                                  |
-| [principle-sequence-verifiable-units](plugins/totto2727-principle/skills/principle-sequence-verifiable-units/SKILL.md)                               | None                                  |
-| [principle-subtract-before-you-add](plugins/totto2727-principle/skills/principle-subtract-before-you-add/SKILL.md)                                   | None                                  |
-| [principle-test-behavior-not-implementation](plugins/totto2727-principle/skills/principle-test-behavior-not-implementation/SKILL.md)                 | None                                  |
-| [principle-track-fork-divergence](plugins/totto2727-principle/skills/principle-track-fork-divergence/SKILL.md)                                       | None                                  |
-| [principle-type-system-discipline](plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)                                     | `domain-type-modeling`                |
-| [principle-use-standard-format-types](plugins/totto2727-principle/skills/principle-use-standard-format-types/SKILL.md)                               | None                                  |
+| Skill                                                                                                                                                | Refers to              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| [principle-attack-the-premise](plugins/totto2727-principle/skills/principle-attack-the-premise/SKILL.md)                                             | None                   |
+| [principle-boundary-discipline](plugins/totto2727-principle/skills/principle-boundary-discipline/SKILL.md)                                           | None                   |
+| [principle-build-the-lever](plugins/totto2727-principle/skills/principle-build-the-lever/SKILL.md)                                                   | None                   |
+| [principle-encode-lessons-in-structure](plugins/totto2727-principle/skills/principle-encode-lessons-in-structure/SKILL.md)                           | None                   |
+| [principle-exhaust-the-design-space](plugins/totto2727-principle/skills/principle-exhaust-the-design-space/SKILL.md)                                 | None                   |
+| [principle-experience-first](plugins/totto2727-principle/skills/principle-experience-first/SKILL.md)                                                 | None                   |
+| [principle-explain-the-number](plugins/totto2727-principle/skills/principle-explain-the-number/SKILL.md)                                             | `benchmark-checklist`  |
+| [principle-fix-root-causes](plugins/totto2727-principle/skills/principle-fix-root-causes/SKILL.md)                                                   | None                   |
+| [principle-foundational-thinking](plugins/totto2727-principle/skills/principle-foundational-thinking/SKILL.md)                                       | None                   |
+| [principle-guard-the-context-window](plugins/totto2727-principle/skills/principle-guard-the-context-window/SKILL.md)                                 | None                   |
+| [principle-laziness-protocol](plugins/totto2727-principle/skills/principle-laziness-protocol/SKILL.md)                                               | None                   |
+| [principle-make-operations-idempotent](plugins/totto2727-principle/skills/principle-make-operations-idempotent/SKILL.md)                             | None                   |
+| [principle-migrate-callers-then-delete-legacy-apis](plugins/totto2727-principle/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md)   | None                   |
+| [principle-minimize-reader-load](plugins/totto2727-principle/skills/principle-minimize-reader-load/SKILL.md)                                         | None                   |
+| [principle-model-the-domain](plugins/totto2727-principle/skills/principle-model-the-domain/SKILL.md)                                                 | None                   |
+| [principle-never-block-on-the-human](plugins/totto2727-principle/skills/principle-never-block-on-the-human/SKILL.md)                                 | None                   |
+| [principle-outcome-oriented-execution](plugins/totto2727-principle/skills/principle-outcome-oriented-execution/SKILL.md)                             | None                   |
+| [principle-preserve-verification-integrity](plugins/totto2727-principle/skills/principle-preserve-verification-integrity/SKILL.md)                   | None                   |
+| [principle-prove-it-works](plugins/totto2727-principle/skills/principle-prove-it-works/SKILL.md)                                                     | None                   |
+| [principle-redesign-from-first-principles](plugins/totto2727-principle/skills/principle-redesign-from-first-principles/SKILL.md)                     | None                   |
+| [principle-separate-before-serializing-shared-state](plugins/totto2727-principle/skills/principle-separate-before-serializing-shared-state/SKILL.md) | None                   |
+| [principle-sequence-verifiable-units](plugins/totto2727-principle/skills/principle-sequence-verifiable-units/SKILL.md)                               | None                   |
+| [principle-subtract-before-you-add](plugins/totto2727-principle/skills/principle-subtract-before-you-add/SKILL.md)                                   | None                   |
+| [principle-test-behavior-not-implementation](plugins/totto2727-principle/skills/principle-test-behavior-not-implementation/SKILL.md)                 | None                   |
+| [principle-track-fork-divergence](plugins/totto2727-principle/skills/principle-track-fork-divergence/SKILL.md)                                       | None                   |
+| [principle-type-system-discipline](plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)                                     | `domain-type-modeling` |
+| [principle-use-standard-format-types](plugins/totto2727-principle/skills/principle-use-standard-format-types/SKILL.md)                               | None                   |
 
 ### [totto2727-tools](plugins/totto2727-tools/plugin.json)
 
@@ -162,7 +162,7 @@ Test-driven development, project verification skills, benchmarks, and executable
 | [create-formal-verification-skill](plugins/totto2727-verification/skills/create-formal-verification-skill/SKILL.md)     | `maintain-formal-verification-skill`, `statechart` |
 | [create-verification-skill](plugins/totto2727-verification/skills/create-verification-skill/SKILL.md)                   | `maintain-verification-skill`                      |
 | [maintain-formal-verification-skill](plugins/totto2727-verification/skills/maintain-formal-verification-skill/SKILL.md) | `create-formal-verification-skill`                 |
-| [maintain-verification-skill](plugins/totto2727-verification/skills/maintain-verification-skill/SKILL.md)               | `create-verification-skill`                        |
+| [maintain-verification-skill](plugins/totto2727-verification/skills/maintain-verification-skill/SKILL.md)               | `create-verification-skill`, `poteto-mode`         |
 | [statechart](plugins/totto2727-verification/skills/statechart/SKILL.md)                                                 | None                                               |
 | [tdd](plugins/totto2727-verification/skills/tdd/SKILL.md)                                                               | None                                               |
 

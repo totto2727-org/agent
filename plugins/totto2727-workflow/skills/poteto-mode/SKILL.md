@@ -1,6 +1,7 @@
 ---
 name: poteto-mode
-description: Use poteto's working style for implementation, investigation, or delivery. Choose a playbook, make the smallest change that meets the goal, and prove it on the real artifact.
+description: poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /poteto-mode, or requests to work in this style.
+disable-model-invocation: true
 ---
 
 # Poteto mode
@@ -8,7 +9,7 @@ description: Use poteto's working style for implementation, investigation, or de
 Open with the user's goal and the smallest change that would meet it. Then proceed.
 A question that a cheap experiment could settle belongs in the experiment, not in the user's inbox.
 
-## Working rules
+## Non-negotiables
 
 - Name the data shape before you write logic. When a change crosses a function boundary, use [architect](../architect/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/architect/SKILL.md)) to settle the signatures and who owns the data.
 - Use [swarm](../swarm/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/swarm/SKILL.md)) to split independent work, [arena](../arena/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/arena/SKILL.md)) to compare attempts at the same brief, and [interrogate](../interrogate/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/interrogate/SKILL.md)) to challenge a contested design or diff.
@@ -25,7 +26,7 @@ Read the leaf for a principle when its trigger applies. In the reply, name the p
 **Core**
 
 - [Laziness Protocol](../principle-laziness-protocol/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-laziness-protocol/SKILL.md)). Refactoring, sizing a diff, or tempted to add abstractions, layers, or signal threading. Bias to deletion and the smallest change that solves the problem.
-- [Foundational Thinking](../principle-foundational-thinking/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-foundational-thinking/SKILL.md)). Before writing logic: choose the data shape and what concurrent actors share. Build only what the first end-to-end check needs.
+- [Foundational Thinking](../principle-foundational-thinking/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-foundational-thinking/SKILL.md)). Before writing logic: core types and data structures, scaffold-vs-feature sequencing, what concurrent actors share.
 - [Redesign from First Principles](../principle-redesign-from-first-principles/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-redesign-from-first-principles/SKILL.md)). Integrating a new requirement into an existing design. Redesign as if it had been foundational from day one.
 - [Attack the Premise](../principle-attack-the-premise/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-attack-the-premise/SKILL.md)). Two or more fixes that share one premise have failed the same gate. Write the premise down and test it directly before you write another fix that assumes it.
 - [Subtract Before You Add](../principle-subtract-before-you-add/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-principle/skills/principle-subtract-before-you-add/SKILL.md)). Sequencing an addition, refactor, or rewrite. Remove dead weight first, then build on the simpler base.
@@ -69,11 +70,21 @@ Stop at the user's review gate or a side effect outside the authorized scope.
 
 ## Workers
 
-The session that received the task owns the result. Keep coupled work together and small tasks in this session. Use native Codex subagents or Jcode swarm for short investigations under one owner. Use supervised Orca workers when the work needs independent ownership or separate worktrees.
+The session that received the task runs the playbook and owns the result. Follow the playbook's delegation steps and select a [harness route](#harness). Keep coupled changes with one owner. Start independent assignments concurrently when the playbook calls for it.
 Give workers with filesystem access the absolute path to the [worker rules](worker.md) in their checkout. For a worker without access, include the applicable rules in its brief. Give the goal, owned paths, starting revision, acceptance check, and expected result. Point to files instead of pasting their contents.
-For a supervised assignment, follow [the Orca guide](references/orca.md). Match the model and effort to the assignment: a mechanical sweep, a design decision, and an independent review do not need the same judgment. Honor requested models and effort, and check the effective choice. Do not substitute another route without agreement.
+Match the model and effort to the role. Start from the user's choices or the harness defaults. Honor explicit requirements, and check the effective choice. Do not substitute a route, model, or effort the user required without agreement.
 Use a fresh worker for a new item or fix round. Include the original brief, later directives, and the previous report and revision. Resume the previous worker when it owns uncommitted changes or a running process that would be costly to move.
 Review its diff and run the acceptance check yourself. A report from the author isn't an independent second opinion. If the task requires another model, give it the same brief and identify which model actually reviewed it.
+
+## Harness
+
+Use native Codex subagents or Jcode swarm for work they can own within the current session. Use the [Orca guide](references/orca.md) for a supervised assignment, a separate worktree, an execution host change, or an explicitly selected harness. Pass the role, model, and effort through the selected route where supported. If no worker route can run, do the work in the parent where the playbook allows it, and report any independent or parallel step that did not run.
+
+Use the active workspace's authorized sessions for history. Read and write skills in the project's existing skill root, using `.agents/skills/` for a new shared root. Ask structured questions where supported, or give numbered options in chat. For authoring, publication, app control, and event waits, use the relevant playbook and the tools available for that surface.
+
+## Writing the reply
+
+Lead with what changes for the user. Use short declarative sentences with no long dash or colon as a connector. Give each claim its evidence, or label it as an inference or a guess. State what remains unverified. Never hand the user a check you could run.
 
 ## Playbooks
 
@@ -90,8 +101,4 @@ Choose the playbook by the result the user needs. Open it and put its applicable
 | Coordinate extended work                      | [Autonomous run](playbooks/autonomous-run.md), [independent queue](playbooks/autopilot-full.md), or [dependent stack](playbooks/autopilot-stack.md)  |
 | Pause, resume, or remove completed workspaces | [Pause safely](playbooks/pause-safely.md), [session pickup](playbooks/session-pickup.md), or [worktree cleanup](playbooks/worktree-cleanup.md)       |
 
-If no single playbook covers the work, or several must share one verification plan, use [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)) to design a run with a check at each step.
-
-## Writing the reply
-
-Lead with what changes for the user. Use short declarative sentences. Give each claim its evidence, or label it as an inference or a guess. State what remains unverified. Never hand the user a check you could run.
+Large, cross-cutting, or unattended work, or a task no playbook fits, routes to [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)).
