@@ -35,7 +35,8 @@ jobs:
           vp node --test tests/*.test.mjs
 
       - name: Test standalone skill scripts
-        timeout-minutes: 8
+        # Running the full TLC corpus on the hosted runner takes about eight minutes.
+        timeout-minutes: 12
         shell: bash
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
