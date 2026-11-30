@@ -98,7 +98,6 @@ These relationships explain where pstack is used; they do not count as changes t
 
 - [`audit-english-docs`](../plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md) uses the drafting baseline in `technical-writing` and owns rule-by-rule verification, dictionary evidence, and exception review. Writers can apply the seven drafting rules without loading the evaluator.
 - [`visual-explainer-ja`](../plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) can take a draft from the relevant pstack workflow and render the report in Japanese. It is not a fork of a pstack renderer.
-- [`totto2727-profile`](../plugins/totto2727-profile/skills/totto2727-profile/SKILL.md) selects pstack for substantial work and its recap, technical writing, or formal statechart workflow for document tasks. That preference does not modify those upstream skills.
 
 ## Reproduce a skill comparison
 

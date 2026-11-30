@@ -36,7 +36,7 @@
       "pin": "0eeda75a708f419560d5e032693618bb9954f17b",
       "names": ["diagram-design"],
       "optional": true,
-      "usedBy": ["totto2727-profile"],
+      "usedBy": [],
       "reason": "Complex figures when pstack and Visual Explainer cannot produce them."
     }
   ]

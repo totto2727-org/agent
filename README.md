@@ -10,7 +10,6 @@ Choose a plugin for the task you are doing. Each [Agent Plugins 1.0.0](https://a
 - **Write or review a specific document:** use `write-readme` for README.md or README.mbt.md, `write-agents-md` for repository instructions, `write-adr` for architecture decisions, or `write-skill` for SKILL.md. Use `technical-writing` for general prose and `audit-english-docs` for English documentation audits.
 - **Look up a design decision:** `totto2727-knowledge` covers domain type modeling, task graphs and caching, recurring job semantics, and where Git ignore patterns belong.
 - **Use connected services or research a source:** use `totto2727-external-information`. Use `totto2727-tools` to manage the skill collection.
-- **Apply totto2727's personal preferences:** opt into [`totto2727-profile`](plugins/totto2727-profile/skills/totto2727-profile/SKILL.md). A target worktree's root `PROFILE.local.md` overrides individual defaults. The other plugins do not require this profile.
 
 ## Install
 
@@ -142,14 +141,6 @@ Principles for design, implementation, and verification.
 | [principle-subtract-before-you-add](plugins/totto2727-principle/skills/principle-subtract-before-you-add/SKILL.md)                                   | None                                  |
 | [principle-test-behavior-not-implementation](plugins/totto2727-principle/skills/principle-test-behavior-not-implementation/SKILL.md)                 | None                                  |
 | [principle-type-system-discipline](plugins/totto2727-principle/skills/principle-type-system-discipline/SKILL.md)                                     | `domain-type-modeling`                |
-
-### [totto2727-profile](plugins/totto2727-profile/plugin.json)
-
-Optional personal defaults for totto2727's Git identity, delivery, and local workspace.
-
-| Skill                                                                            | Refers to                                                                      |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [totto2727-profile](plugins/totto2727-profile/skills/totto2727-profile/SKILL.md) | `doc-search`, `git-excludes`, `projektor`, `visual-explainer-ja`, `web-search` |
 
 ### [totto2727-tools](plugins/totto2727-tools/plugin.json)
 
