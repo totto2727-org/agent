@@ -31,7 +31,14 @@ while IFS= read -r -d '' field; do
   branch=$(git -C "$wt" symbolic-ref --quiet --short HEAD) || branch='(detached)'
   if git -C "$wt" merge-base --is-ancestor HEAD "$base_sha"; then merged=yes; else merged=no; fi
   if ! changes=$(GIT_OPTIONAL_LOCKS=0 git -C "$wt" status --porcelain --ignored --untracked-files=normal); then state=unknown
-  elif [[ -n $changes ]]; then state=contains-local-files
-  else state=clean; fi
+  elif [[ -z $changes ]]; then state=clean
+  else
+    state=$(awk '
+      /^\?\?/ { scratch++; next }
+      /^!!/ { ignored++; next }
+      { wip++ }
+      END { printf "wip:%d,scratch:%d,ignored:%d", wip, scratch, ignored }
+    ' <<< "$changes")
+  fi
   printf '%s\t%s\t%s\t%s\t%s\t%q\n' "$size" "$age" "$merged" "$state" "$branch" "$wt"
 done < <(git worktree list --porcelain -z) | sort -t$'\t' -k1,1 -rh

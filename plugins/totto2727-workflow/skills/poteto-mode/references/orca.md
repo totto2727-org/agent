@@ -17,4 +17,4 @@ Keep independent writers in separate worktrees or give them disjoint outputs. If
 If a start has an uncertain result, resolve it through the guide before retrying. Do not start another writer on the same files while the first may still be running.
 
 For an explicit shell task, see the [Codex](codex.md) and [Jcode](jcode.md) examples or the selected CLI's own documentation. A passing shell probe proves only that command ran.
-For a history-based task, use only the active workspace's authorized sessions or a supplied handoff. If the host cannot return the record, identify what is missing. Do not search another workspace to fill the gap.
+For a history-based task, use only the active workspace's authorized sessions or a supplied handoff. If Orca cannot return the record, use the current Codex or Jcode native history interface only if it can scope the request to the same workspace or to explicitly supplied session IDs. If neither route can return it, identify what is missing. Do not search another workspace to fill the gap.

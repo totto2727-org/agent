@@ -15,6 +15,6 @@
 7. If the design is contested, use [interrogate](../../interrogate/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/interrogate/SKILL.md)) before shipping.
 8. When publication is in scope, follow [Opening a PR](opening-a-pr.md).
 
-Code-coupled work goes to a single owner with the throughput checkpoint. Use parent-level fan-out for independent artifacts, such as audits, cross-subsystem investigations, or competing experiments. Rewrite the checkpoint at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
+Code-coupled work goes to a single owner with the throughput checkpoint. After the blocking phase, that owner fans out independent work internally if the harness permits nested delegation. Authorize that in the brief. Use parent-level fan-out for independent artifacts, such as audits, cross-subsystem investigations, or competing experiments. Rewrite the checkpoint at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
 
 **Reply:** what you built, what you chose and why, the throughput checkpoint, and open decisions. Use tables for design alternatives.

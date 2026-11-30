@@ -72,15 +72,15 @@ Stop at the user's review gate or a side effect outside the authorized scope.
 
 The session that received the task runs the playbook and owns the result. Follow the playbook's delegation steps and select a [harness route](#harness). Keep coupled changes with one owner. Start independent assignments concurrently when the playbook calls for it.
 Give workers with filesystem access the absolute path to the [worker rules](worker.md) in their checkout. For a worker without access, include the applicable rules in its brief. Give the goal, owned paths, starting revision, acceptance check, and expected result. Point to files instead of pasting their contents.
-Match the model and effort to the role. Start from the user's choices or the harness defaults. Honor explicit requirements, and check the effective choice. Do not substitute a route, model, or effort the user required without agreement.
+Match the model and effort to the role. Start from the user's choices, including saved role choices from [setup-pstack](../setup-pstack/SKILL.md), then use harness defaults. Honor explicit requirements, and check the effective choice. Do not substitute a route, model, or effort the user required without agreement.
 Use a fresh worker for a new item or fix round. Include the original brief, later directives, and the previous report and revision. Resume the previous worker when it owns uncommitted changes or a running process that would be costly to move.
-Review its diff and run the acceptance check yourself. A report from the author isn't an independent second opinion. If the task requires another model, give it the same brief and identify which model actually reviewed it.
+Review its diff and run the acceptance check yourself. A report from the author isn't an independent second opinion. For a second opinion, give the same brief to a model from another provider and identify the reviewer. If none can run, report that the cross-provider review did not run.
 
 ## Harness
 
 Use native Codex subagents or Jcode swarm for work they can own within the current session. Use the [Orca guide](references/orca.md) for a supervised assignment, a separate worktree, an execution host change, or an explicitly selected harness. Pass the role, model, and effort through the selected route where supported. If no worker route can run, do the work in the parent where the playbook allows it, and report any independent or parallel step that did not run.
 
-Use the active workspace's authorized sessions for history. Read and write skills in the project's existing skill root, using `.agents/skills/` for a new shared root. Ask structured questions where supported, or give numbered options in chat. For authoring, publication, app control, and event waits, use the relevant playbook and the tools available for that surface.
+Use the active workspace's authorized sessions for history. If Orca cannot supply them, use an available Codex or Jcode history interface with the same scope. Read and write skills in the project's existing skill root, using `.agents/skills/` for a new shared root. Ask structured questions where supported, or give numbered options in chat. For authoring, publication, app control, and event waits, use the relevant playbook and the tools available for that surface.
 
 ## Writing the reply
 

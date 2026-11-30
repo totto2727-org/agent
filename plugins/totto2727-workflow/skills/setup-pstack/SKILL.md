@@ -15,7 +15,7 @@ Follow the [worker selection guide](../poteto-mode/SKILL.md#workers) and the [Or
 
 ### 2. Load current state
 
-Start from the current choices, using the harness default for roles without an explicit choice. Report what you could not verify. Do not replace the user's settings or migrate old model names by guesswork.
+Read saved role choices from the selected harness, including the candidate seats and judge. Use the harness default for roles without an explicit choice. Report what you could not verify. Do not replace the user's settings or migrate old model names by guesswork.
 
 ### 3. Budget, map, and confirm
 
@@ -27,7 +27,7 @@ Ensure each chosen route supports the exact model and effort. Mark unavailable c
 
 ### 5. Apply the confirmed choices
 
-Use the native per-launch or per-role controls the selected harness supports. Do not create a pstack settings file, install software, or change account defaults. If a choice cannot persist, say it must be supplied at launch.
+Save confirmed role choices and panel seats with the selected harness's existing project or role settings when it supports them. Use the saved mapping on later runs. Do not create a pstack settings file, install software, or change account defaults. When the harness supports only per-launch options, return the role choices and panel seats as a reusable launch brief and say that the harness did not save them.
 
 ### 6. Confirm
 
