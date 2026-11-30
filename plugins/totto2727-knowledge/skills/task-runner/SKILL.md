@@ -1,9 +1,9 @@
 ---
-name: task-orchestration
+name: task-runner
 description: Choose a project task runner, task dependencies, and safe cache boundaries for local development and CI.
 ---
 
-# Task orchestration
+# Task runner
 
 | Decision                    | Choose                                                                                                                                                                                                                              |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
