@@ -1,122 +1,85 @@
-import { append, matchesUndefined, tupleKey, unkey, visitItems } from '#statechart/ir.ts';
-import type { Chart, ChartState, ChartStep, Region } from '#statechart/ir.ts';
+import {
+  append,
+  type Chart,
+  type ChartState,
+  type ChartStep,
+  must,
+  type Region,
+  tupleKey,
+  unkey,
+} from "../ir.ts";
 
-const PATH_START = 0;
-const EMPTY_COUNT = 0;
-const ONE_STATE = 1;
-const MERGEABLE_CHILDREN = 2;
-// Two path indices below 2^26 fit in a single exact integer key.
-const PATH_KEY_BASE = 67_108_864;
-
-interface Parent {
-  count: number;
-  depth: number;
-}
-
-const visitParentDepths = (path: string[], visit: (depth: number) => void): void => {
-  path.forEach((_part, depth) => {if (depth > PATH_START) {visit(depth);}});
-};
-
-const parentsOf = (states: ChartState[]): Map<string, Parent> => {
-  const parents = new Map<string, Parent>();
-  visitItems(states, (state) => {
-    visitParentDepths(state.path, (depth) => {
-      const key = tupleKey(state.path.slice(PATH_START, depth));
-      const parent = parents.get(key) ?? { count: EMPTY_COUNT, depth };
-      parent.count += ONE_STATE;
-      parents.set(key, parent);
-    });
-  });
-  return parents;
-};
-
-const commonPrefixLength = ({ from, to }: ChartStep): number => {
-  const match = { length: PATH_START };
-  while (match.length < from.length && from[match.length] === to[match.length]) {match.length += ONE_STATE;}
-  return match.length;
-};
-
-const stepsOutsideParents = (steps: ChartStep[], parents: Map<string, Parent>): Map<string, ChartStep[]> => {
+export function liftToParents(states: ChartState[], steps: ChartStep[]) {
+  const depths = new Map<string, number>();
+  const leaves = new Map<string, number>();
+  for (const s of states.values())
+    for (let i = 1; i < s.path.length; i++) {
+      const prefix = tupleKey(s.path.slice(0, i));
+      depths.set(prefix, i);
+      leaves.set(prefix, (leaves.get(prefix) ?? 0) + 1);
+    }
+  if (!depths.size) return steps;
   const leaving = new Map<string, ChartStep[]>();
-  visitItems(steps, (step) => {
-    const same = commonPrefixLength(step);
-    visitParentDepths(step.from, (depth) => {
-      if (depth <= same && depth < step.to.length) {return;}
-      const prefix = tupleKey(step.from.slice(PATH_START, depth));
-      if (parents.has(prefix)) {append(leaving, prefix, step);}
-    });
-  });
-  return leaving;
-};
-
-const liftParentSteps = (prefix: string, leaves: number, { leaving, lifted, removed }: {
-  leaving: ChartStep[];
-  lifted: ChartStep[];
-  removed: Set<ChartStep>;
-}): void => {
-  const groups = new Map<string, ChartStep[]>();
-  visitItems(leaving, (step) => {
-    if (!removed.has(step)) {append(groups, tupleKey([step.label, step.when, step.to]), step);}
-  });
-  visitItems(groups.values(), (group) => {
-    if (leaves < MERGEABLE_CHILDREN || group.length < leaves) {return;}
-    visitItems(group, (step) => {removed.add(step);});
-    lifted.push({ ...group[PATH_START], from: unkey(prefix) });
-  });
-};
-
-export const liftToParents = function liftToParents(states: ChartState[], steps: ChartStep[]): ChartStep[] {
-  const parents = parentsOf(states);
-  if (!parents.size) {return steps;}
-  const leaving = stepsOutsideParents(steps, parents);
+  for (const s of steps) {
+    let same = 0;
+    while (same < s.from.length && s.from[same] === s.to[same]) same++;
+    for (let i = 1; i < s.from.length; i++) {
+      if (i <= same && i < s.to.length) continue;
+      const prefix = tupleKey(s.from.slice(0, i));
+      if (depths.has(prefix)) append(leaving, prefix, s);
+    }
+  }
   const removed = new Set<ChartStep>();
   const lifted: ChartStep[] = [];
-  const ordered = [...parents.entries()].toSorted(([, left], [, right]) => left.depth - right.depth);
-  visitItems(ordered, ([prefix, parent]) => {
-    liftParentSteps(prefix, parent.count, { leaving: leaving.get(prefix) ?? [], lifted, removed });
-  });
-  return [...steps.filter((step) => !removed.has(step)), ...lifted];
-};
+  for (const [prefix] of [...depths].sort((a, b) => a[1] - b[1])) {
+    const groups = new Map<string, ChartStep[]>();
+    for (const s of leaving.get(prefix) ?? [])
+      if (!removed.has(s)) append(groups, tupleKey([s.label, s.when, s.to]), s);
+    const under = must(leaves, prefix);
+    for (const group of groups.values()) {
+      if (under < 2 || group.length < under) continue;
+      for (const s of group) removed.add(s);
+      lifted.push({ ...group[0], from: unkey(prefix) });
+    }
+  }
+  const kept: ChartStep[] = [];
+  for (const s of steps) if (!removed.has(s)) kept.push(s);
+  for (const s of lifted) kept.push(s);
+  return kept;
+}
 
-const pathIndexer = (states: ChartState[]): ((path: string[]) => number) => {
-  const known = new Map<string[], number>();
-  visitItems(states, (state) => {known.set(state.path, known.size);});
-  const cache: { numbers?: Map<string, number> } = {};
-  const pathNumbers = (): Map<string, number> => {
-    if (cache.numbers) {return cache.numbers;}
-    const indices = new Map<string, number>();
-    cache.numbers = indices;
-    visitItems(states, (state) => {indices.set(tupleKey(state.path), indices.size);});
-    return indices;
-  };
-  return (path) => {
-    const direct = known.get(path);
-    if (!matchesUndefined(direct)) {return direct;}
-    const numbers = pathNumbers();
-    const text = tupleKey(path);
-    const index = numbers.get(text) ?? numbers.size;
-    numbers.set(text, index);
-    known.set(path, index);
-    return index;
-  };
-};
-
-const liftRegion = (region: Region): Region => {
-  const pathIndex = pathIndexer(region.states);
-  const merged = new Map<number | string, ChartStep>();
-  visitItems(liftToParents(region.states, region.steps), (step) => {
-    const from = pathIndex(step.from);
-    const to = pathIndex(step.to);
-    const key = matchesUndefined(step.when) && from < PATH_KEY_BASE && to < PATH_KEY_BASE
-      ? from * PATH_KEY_BASE + to
-      : `${from},${to}:${step.when}`;
-    const prior = merged.get(key);
-    if (prior) {prior.label += ` or ${step.label}`;}
-    else {merged.set(key, { ...step });}
-  });
-  return { ...region, steps: [...merged.values()] };
-};
-
-export const lift = function lift(chart: Chart): Chart {
-  return { ...chart, regions: chart.regions.map((region) => liftRegion(region)) };
-};
+export function lift(chart: Chart): Chart {
+  const regions: Region[] = [];
+  for (const r of chart.regions) {
+    const known = new Map<string[], number>();
+    for (const s of r.states) known.set(s.path, known.size);
+    let numbers: Map<string, number> | undefined;
+    const pathIndex = (path: string[]) => {
+      let i = known.get(path);
+      if (i !== undefined) return i;
+      if (!numbers) {
+        numbers = new Map();
+        for (const s of r.states) numbers.set(tupleKey(s.path), numbers.size);
+      }
+      const k = tupleKey(path);
+      i = numbers.get(k);
+      if (i === undefined) numbers.set(k, (i = numbers.size));
+      known.set(path, i);
+      return i;
+    };
+    const merged = new Map<number | string, ChartStep>();
+    for (const s of liftToParents(r.states, r.steps)) {
+      const f = pathIndex(s.from);
+      const t = pathIndex(s.to);
+      const k =
+        s.when === undefined && f < 2 ** 26 && t < 2 ** 26
+          ? f * 2 ** 26 + t
+          : `${f},${t}:${s.when}`;
+      const prior = merged.get(k);
+      if (prior) prior.label += ` or ${s.label}`;
+      else merged.set(k, { ...s });
+    }
+    regions.push({ ...r, steps: [...merged.values()] });
+  }
+  return { ...chart, regions };
+}

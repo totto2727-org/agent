@@ -65,13 +65,13 @@ Copying the upstream MIT notice into each distributed skill is a shared packagin
 
 - [create-verification-skill](../plugins/totto2727-verification/skills/create-verification-skill/SKILL.md): Write the new verifier in the project's existing skill root. Use `.agents/skills/` for a new shared root instead of assuming Cursor's directory.
 - [maintain-verification-skill](../plugins/totto2727-verification/skills/maintain-verification-skill/SKILL.md): Discover the verifier in the project's skill root rather than a Cursor-specific location. Resolve ambiguous candidates and route to creation if no verifier exists.
-- [statechart](../plugins/totto2727-verification/skills/statechart/SKILL.md): The user-facing modeling workflow remains upstream's. The shipped [implementation and tests](../plugins/totto2727-verification/skills/statechart/scripts/) diverge: native process handling is separate from TLC output decoding, frontends separate configuration tokens and sections, and graph traversal, label handling, and rendering have separate modules. Preserve the native CLI, seeded fixtures, and differential comparisons with TLC when assessing an upstream update. This is not just a reformat of the rendering guide.
+- No change: [`statechart`](../plugins/totto2727-verification/skills/statechart/SKILL.md), including its renderer, native CLI, tests, and fixtures. The application lint preset does not govern these upstream scripts. Use the native test suite with TLC when reviewing an update.
 - No substantive change: `benchmark-checklist`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, `tdd`.
 
 ### `totto2727-communication` (9)
 
 - [how](../plugins/totto2727-communication/skills/how/SKILL.md): Trace a real entry point to the owner of the behavior in read-only mode. Use an Orca worker with a bounded question only when an independent reader is useful.
-- [ketchup](../plugins/totto2727-communication/skills/ketchup/SKILL.md): Use the available renderer instead of Cursor's `/visualize`. The requirement to show measured values and actual captures is unchanged.
+- [ketchup](../plugins/totto2727-communication/skills/ketchup/SKILL.md): Use the available renderer instead of Cursor's `/visualize`. Prefer Orca's HTML preview when it can render the visual directly. The requirement to show measured values and actual captures is unchanged.
 - No substantive change: `bro`, `in-your-own-words`, `ketchup-video`, `reframe`, `sharpen`, `teach`, `why`.
 
 ### `totto2727-documentation` (2)
@@ -89,7 +89,7 @@ These changes belong to `poteto-mode`, not to separate local skills:
 
 - [Playbooks](../plugins/totto2727-workflow/skills/poteto-mode/playbooks/): Keep all 22 task entry points. Feature work keeps the upstream decomposition questions, design, implementation, and delivery stages. Isolate independently owned changes instead of fanning out every step. The skill-authoring playbook uses `write-skill` for the document itself. Investigation, debugging, performance, and visual checks use a driver for the affected surface. Evaluation verifies independent models and authorized evidence instead of assuming a Cursor session. A small bug fix stays with one owner. Autonomous runs continue in the foreground while the next step is actionable and use wait or wake only for an external event. Pause, cleanup, publication, and merge instructions distinguish an available command from permission to use it.
 - [Worker brief](../plugins/totto2727-workflow/skills/poteto-mode/worker.md) and [Orca, Codex, and Jcode adapters](../plugins/totto2727-workflow/skills/poteto-mode/references/): Separate a supervised assignment, a session handoff, and a shell command. Verify the host and workspace, isolate writes, and require evidence appropriate to the selected route.
-- [PR watcher](../plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr/): Keep option descriptions and defaults in `--help`. Remove runtime installation. Use Bun's argument parser and the approved `gh` on `PATH`. Separate GitHub response decoding, pagination, queue and deadline handling, and verdict selection; retain tests for observable CLI output, retry behavior, and ordered PR stacks.
+- [PR watcher](../plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr/): Keep option descriptions and defaults in `--help`. Remove runtime installation. Use the runtime's argument parser and the approved `gh` on `PATH`. Keep the upstream queue, retry, and verdict logic without application lint refactoring.
 - [Worktree audit](../plugins/totto2727-workflow/skills/poteto-mode/scripts/worktree-audit.sh): Report worktree size and HEAD age, largest first, without modifying the worktrees. The cleanup playbook also checks the forge and active Orca workspaces before proposing removal; the audit itself does not authorize deletion.
 
 ### Direct consumers outside the import

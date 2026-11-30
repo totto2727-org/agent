@@ -1,75 +1,77 @@
-import type { Graph, State, Step, Value, Vars } from "#statechart/ir.ts";
+import { type Graph, type State, type Step, type Value, type Vars } from "../ir.ts";
 import { parseValue } from "./value.ts";
-import { isString, matchesUndefined, visitItems } from "#statechart/ir.ts";
 
-const FIRST_OFFSET = 0;
-const CODE_UNIT_WIDTH = 1;
-const CONJUNCTION = String.raw`/\ `;
-const DOT_ESCAPE = /\\(?<character>.)/gu;
-
-const unescapeDot = (text: string): string =>
-  text.replaceAll(DOT_ESCAPE, (_match, character: string) => character === "n" ? "\n" : character);
+const unescapeDot = (s: string) => {
+  let i = s.indexOf("\\");
+  if (i === -1) return s;
+  let out = "";
+  let from = 0;
+  for (; i !== -1 && i + 1 < s.length; i = s.indexOf("\\", i)) {
+    const c = s[i + 1];
+    if (c === "\n" || c === "\r" || c === "\u2028" || c === "\u2029") {
+      i++;
+      continue;
+    }
+    out += s.slice(from, i) + (c === "n" ? "\n" : c);
+    i += 2;
+    from = i;
+  }
+  return out + s.slice(from);
+};
 
 export const parseState = (label: string, parsed = new Map<string, [string, Value]>()): Vars => {
   const pairs: [string, Value][] = [];
-  const state = label.startsWith(CONJUNCTION) ? label.slice(CONJUNCTION.length) : label;
-  visitItems(state.split(`\n${CONJUNCTION}`), (part) => {
-    const cached = parsed.get(part);
-    if (cached) {
-      pairs.push(cached);
-      return;
+  for (const part of (label.startsWith("/\\ ") ? label.slice(3) : label).split("\n/\\ ")) {
+    let pair = parsed.get(part);
+    if (!pair) {
+      const [, name, value] = /^(\w+)\s*=\s*([\s\S]*)$/.exec(part) ?? [];
+      if (!name) throw new Error(`cannot read the TLC state line "${part}"`);
+      parsed.set(part, (pair = [name, parseValue(value)]));
     }
-    const assignment = /^(?<name>\w+)\s*=\s*(?<value>[\s\S]*)$/u.exec(part)?.groups;
-    if (matchesUndefined(assignment)) {
-      // oxlint-disable-next-line rules/require-tagged-error -- The standalone DOT parser reports malformed input with the native Error consumed by Statechart.
-      throw new Error(`cannot read the TLC state line "${part}"`);
-    }
-    const pair: [string, Value] = [assignment.name, parseValue(assignment.value)];
-    parsed.set(part, pair);
     pairs.push(pair);
-  });
+  }
   return Object.fromEntries(pairs);
 };
 
 export type Lines = string | Iterable<string>;
 
-export const splitLines = (text: string): string[] =>
-  (text.endsWith("\r") ? text.slice(FIRST_OFFSET, -CODE_UNIT_WIDTH) : text).split(/\r?\n/u);
+export const splitLines = (text: string) =>
+  (text.endsWith("\r") ? text.slice(0, -1) : text).split(/\r?\n/);
 
-export const linesOf = (input: Lines): string[] | Iterable<string> => (isString(input) ? splitLines(input) : input);
+export const linesOf = (input: Lines) => (typeof input === "string" ? splitLines(input) : input);
 
-export const parseDot = function parseDot(input: Lines): Graph {
+export function parseDot(input: Lines): Graph {
   const states = new Map<string, State>();
   const steps = new Map<string, Step>();
   const parsed = new Map<string, [string, Value]>();
   const owned = new Map<string, string>();
-  const own = (text: string): string => {
-    const cached = owned.get(text);
-    if (!matchesUndefined(cached)) {return cached;}
-    // oxlint-disable-next-line unicorn/prefer-structured-clone -- Reparse the string to detach captured identifiers from the much larger DOT input.
-    const copy = String(JSON.parse(JSON.stringify(text)));
-    owned.set(copy, copy);
+  const own = (s: string) => {
+    let copy = owned.get(s);
+    if (copy === undefined) owned.set((copy = String(JSON.parse(JSON.stringify(s)))), copy);
     return copy;
   };
-  visitItems(linesOf(input), (line) => {
-    const edge = /^(?<from>-?\d+) -> (?<to>-?\d+) \[label="(?<action>[^"]*)"/u.exec(line)?.groups;
-    if (!matchesUndefined(edge)) {
-      const { from, to, action } = edge;
-      // oxlint-disable-next-line eslint/sort-keys -- Retain the edge field order used in serialized Statechart graphs.
-      steps.set(`${from} ${to} ${action}`, { from: own(from), to: own(to), action: own(action) });
-      return;
+  for (const line of linesOf(input)) {
+    const edge = /^(-?\d+) -> (-?\d+) \[label="([^"]*)"/.exec(line);
+    if (edge) {
+      steps.set(edge.slice(1).join(" "), {
+        from: own(edge[1]),
+        to: own(edge[2]),
+        action: own(edge[3]),
+      });
+      continue;
     }
-    const node = /^(?<id>-?\d+) \[label="(?<state>(?:[^"\\]|\\.)*)"(?<start>,style = filled)?/u.exec(line)?.groups;
-    if (!matchesUndefined(node)) {
-      // oxlint-disable-next-line eslint/sort-keys -- Retain the state field order used in serialized Statechart graphs.
-      states.set(own(node.id), { vars: parseState(unescapeDot(node.state), parsed), start: !matchesUndefined(node.start), breaks: [] });
-    }
-  });
-  visitItems(steps.values(), (loose) => {
-    if (!states.has(loose.from) || !states.has(loose.to)) {
-      // oxlint-disable-next-line rules/require-tagged-error -- The standalone DOT parser reports a missing graph endpoint through its native error boundary.
-      throw new Error(`The TLC graph dump has a step ${loose.action} to or from a state that it does not list.`);
-    }
-  });
+    const node = /^(-?\d+) \[label="((?:[^"\\]|\\.)*)"(,style = filled)?/.exec(line);
+    if (node)
+      states.set(own(node[1]), {
+        vars: parseState(unescapeDot(node[2]), parsed),
+        start: !!node[3],
+        breaks: [],
+      });
+  }
+  for (const loose of steps.values())
+    if (!states.has(loose.from) || !states.has(loose.to))
+      throw new Error(
+        `The TLC graph dump has a step ${loose.action} to or from a state that it does not list.`,
+      );
   return { states, steps: [...steps.values()] };
-};
+}

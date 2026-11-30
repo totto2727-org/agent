@@ -1,339 +1,269 @@
-// oxlint-disable eslint/max-lines -- This pass keeps view normalization and label assignment together so it depends only on the shared statechart IR.
-import { isRecord, isString, key, list, loopOf, matchesNull, matchesUndefined, must, sortBy, stateText, tupleKey, visitItems } from "#statechart/ir.ts";
-import type { Answers, Bug, Graph, Hidden, Labels, Rule, Shape, Step, Story, Vars, View, Walk } from "#statechart/ir.ts";
+import {
+  type Answers,
+  type Bug,
+  type Graph,
+  type Hidden,
+  isRecord,
+  key,
+  type Labels,
+  list,
+  loopOf,
+  must,
+  type Rule,
+  type Shape,
+  sortBy,
+  stateText,
+  type Step,
+  type Story,
+  tupleKey,
+  type Vars,
+  type View,
+  type Walk,
+} from "../ir.ts";
 
-const readLabel = (value: unknown): string | undefined =>
-  isString(value) && Boolean(value) && !/\bundefined\b|\bNaN\b|\[object Object\]/u.test(value) ? value : undefined;
-
-const describeJson = (value: unknown): string => {
-  const encoded: unknown = JSON.stringify(value);
-  return isString(encoded) ? encoded : "undefined";
-};
+const isLabel = (l: unknown): l is string =>
+  typeof l === "string" && l !== "" && !/\bundefined\b|\bNaN\b|\[object Object\]/.test(l);
 
 const shapeOf = (shape: unknown, vars: Vars): Shape => {
-  const fail = function (): never {
-    // oxlint-disable-next-line rules/require-tagged-error -- The standalone view API preserves its synchronous validation errors.
+  function fail(): never {
     throw new Error(
-      `The view's state() returned ${describeJson(shape)} for the state ${stateText(vars)}. Return a string, an array of strings, or an object of those.`,
+      `The view's state() returned ${JSON.stringify(shape) ?? "undefined"} for the state ${stateText(vars)}. Return a string, an array of strings, or an object of those.`,
     );
-  };
-  const path = (value: unknown): string[] => {
+  }
+  const path = (p: unknown) => {
     const labels: string[] = [];
-    visitItems([value].flat(), (label) => {
-      labels.push(readLabel(label) ?? fail());
-    });
-    if (!labels.length) {fail();}
+    for (const l of [p].flat()) {
+      if (!isLabel(l)) fail();
+      labels.push(l);
+    }
+    if (!labels.length) fail();
     return labels;
   };
   const regions: [string, unknown][] = isRecord(shape) ? Object.entries(shape) : [["", shape]];
   const pairs: [string, string[]][] = [];
-  visitItems(regions, ([name, value]) => {pairs.push([name, path(value)]);});
+  for (const [k, v] of regions) pairs.push([k, path(v)]);
   return pairs.length ? Object.fromEntries(pairs) : fail();
 };
 
-const stepOf = (view: View) => (action: string, from: Vars, to: Vars): string | Hidden => {
-  const label = (view.step ?? ((actionName: string) => actionName))(action, from, to);
-  if (matchesNull(label)) {return label;}
-  const text = readLabel(label);
-  if (!matchesUndefined(text)) {return text;}
-  // oxlint-disable-next-line rules/require-tagged-error -- Report an invalid hook result at the native Statechart view boundary.
+const stepOf = (view: View) => (action: string, from: Vars, to: Vars) => {
+  const label = (view.step ?? ((a: string) => a))(action, from, to);
+  if (label === null || isLabel(label)) return label;
   throw new Error(
-    `The view's step() returned ${describeJson(label)} for the step ${action}.`,
+    `The view's step() returned ${JSON.stringify(label) ?? "undefined"} for the step ${action}.`,
   );
 };
 
-const unlabeled = function unlabeled(
+function unlabeled(
   action: string,
-  { before, after }: { before: Vars; after: Vars },
+  before: Vars,
+  after: Vars,
   bug: { rule: Rule; loop?: number },
 ): never {
   const changed: string[] = [];
-  Object.keys(after).forEach((currentKey) => {if (key(before[currentKey]) !== key(after[currentKey])) {changed.push(currentKey);}});
-  // oxlint-disable-next-line rules/require-tagged-error -- The command preserves its native synchronous error for a hidden bug path.
+  for (const k of Object.keys(after)) if (key(before[k]) !== key(after[k])) changed.push(k);
   throw new Error(
-    `The view's step() returned null for the step ${action} that changes ${changed.join(", ") || "nothing"}. It is on the path to the ${bug.rule.name} bug${matchesUndefined(bug.loop) ? "" : " or leaves its loop"}, so label it.`,
+    `The view's step() returned null for the step ${action} that changes ${changed.join(", ") || "nothing"}. It is on the path to the ${bug.rule.name} bug${bug.loop === undefined ? "" : " or leaves its loop"}, so label it.`,
   );
-};
+}
 
-const FIRST_STATE_INDEX = 0;
-const GROUP_CACHED = 1;
-
-const regionNames = (shapes: Shape[], states: Walk["states"]): string[] => {
-  const names = Object.keys(shapes[FIRST_STATE_INDEX] ?? { "": [] });
+export function ask(graph: Graph, { states: tla, nameOf, from, to }: Walk, view: View): Answers {
+  const n = nameOf.length;
+  const m = from.length;
+  const state = view.state;
+  const shapes = new Array<Shape>(n);
+  for (let i = 0; i < n; i++)
+    shapes[i] = shapeOf(state ? state(tla[i].vars) : nameOf[i], tla[i].vars);
+  const names = Object.keys(shapes[0] ?? { "": [] });
   const regionsKey = tupleKey(names);
-  visitItems(shapes.keys(), (stateIndex) => {
-    const regions = Object.keys(shapes[stateIndex]);
-    if (tupleKey(regions) !== regionsKey) {
-      // oxlint-disable-next-line rules/require-tagged-error -- Identify the first inconsistent state in the existing synchronous hook diagnostic.
-      throw new Error(`The view's state() returned the regions ${names.join(", ")} for one state and ${regions.join(", ")} for the state ${stateText(states[stateIndex].vars)}. Return the same regions for every state.`);
-    }
-  });
-  return names;
-};
-
-const cachedGroups = (view: View, states: Walk["states"], stateCount: number): Answers["group"] => {
-  const groups: unknown[] = [];
-  groups.length = stateCount;
-  const asked = new Uint8Array(stateCount);
-  return (stateIndex) => {
-    if (view.group && asked[stateIndex] !== GROUP_CACHED) {
-      groups[stateIndex] = view.group(states[stateIndex].vars);
-      asked[stateIndex] = GROUP_CACHED;
-    }
-    return groups[stateIndex];
-  };
-};
-
-export const ask = function ask(graph: Graph, { states, nameOf, from, to }: Walk, view: View): Answers {
-  const stateCount = nameOf.length;
-  const stepCount = from.length;
-  const { state } = view;
-  const shapes = Array.from({ length: stateCount }, (_unused, stateIndex) =>
-    shapeOf(state ? state(states[stateIndex].vars) : nameOf[stateIndex], states[stateIndex].vars),
-  );
-  const names = regionNames(shapes, states);
+  for (let i = 0; i < n; i++)
+    if (tupleKey(Object.keys(shapes[i])) !== regionsKey)
+      throw new Error(
+        `The view's state() returned the regions ${names.join(", ")} for one state and ${Object.keys(shapes[i]).join(", ")} for the state ${stateText(tla[i].vars)}. Return the same regions for every state.`,
+      );
   const step = stepOf(view);
-  const labels = Array.from({ length: stepCount }, (_unused, stepIndex) =>
-    step(graph.steps[stepIndex].action, states[from[stepIndex]].vars, states[to[stepIndex]].vars),
-  );
-  const group = cachedGroups(view, states, stateCount);
-  // oxlint-disable-next-line eslint/sort-keys -- Maintain the established serialized answer order.
+  const labels = new Array<string | Hidden>(m);
+  for (let j = 0; j < m; j++)
+    labels[j] = step(graph.steps[j].action, tla[from[j]].vars, tla[to[j]].vars);
+  const groups = new Array<unknown>(n);
+  const asked = new Uint8Array(n);
+  const group = (i: number) => {
+    if (view.group && !asked[i]) {
+      groups[i] = view.group(tla[i].vars);
+      asked[i] = 1;
+    }
+    return groups[i];
+  };
   return { names, shapes, labels, group };
-};
+}
 
-export const asParents = function asParents(
+export function asParents(
   { states: tla }: Walk,
   { names, shapes, labels, group }: Answers,
 ): Answers {
-  const parents = Array.from({ length: shapes.length }, (_unused, stateIndex) => {
+  const parents = new Array<Shape>(shapes.length);
+  for (let i = 0; i < shapes.length; i++) {
     const path: string[] = [];
-    visitItems(names, (name) => {
-      visitItems(shapes[stateIndex][name], (label) => {path.push(`${name} ${label}`);});
-    });
-    return shapeOf(path, tla[stateIndex].vars);
-  });
-  // oxlint-disable-next-line eslint/sort-keys -- Retain the serialized answer order after flattening regions into parents.
-  return { names: [""], shapes: parents, labels, group };
-};
-
-const LEAF_PATH_LENGTH = 1;
-const FIRST_LABEL_INDEX = 0;
-const NO_STEP_INDEX = -1;
-const FLAG_SET = 1;
-const MULTIPLE_REGIONS = 2;
-
-const pathIndices = (graph: Graph, stepLabels: Answers["labels"], found: Bug[]): Map<Step, number> => {
-  const onPath = new Set<Step>();
-  visitItems(found, (bug) => {visitItems(bug.path, (pathStep) => {onPath.add(pathStep.step);});});
-  const indices = new Map<Step, number>();
-  if (onPath.size) {
-    visitItems(stepLabels.keys(), (stepIndex) => {
-      const step = graph.steps[stepIndex];
-      if (onPath.has(step)) {indices.set(step, stepIndex);}
-    });
+    for (const n of names) for (const p of shapes[i][n]) path.push(`${n} ${p}`);
+    parents[i] = shapeOf(path, tla[i].vars);
   }
-  return indices;
-};
-
-interface LabelPaths {
-  keyOf: string[];
-  nested: Map<string, number>;
-  tops: Map<string, number>;
+  return { names: [""], shapes: parents, labels, group };
 }
 
-const pathKind = (path: string[], { keyOf, nested, tops }: LabelPaths): number => {
-  const top = path.length === LEAF_PATH_LENGTH;
-  const seen = top ? tops : nested;
-  const pathKey = top ? path[FIRST_LABEL_INDEX] : tupleKey(path);
-  const cached = seen.get(pathKey);
-  if (!matchesUndefined(cached)) {return cached;}
-  const shapeIndex = keyOf.length;
-  seen.set(pathKey, shapeIndex);
-  keyOf.push(top ? tupleKey(path) : pathKey);
-  return shapeIndex;
-};
-
-interface RegionKeys {
-  keys: string[][];
-  kinds: Int32Array[];
-  sizes: number[];
-}
-
-const regionKeys = ({ names, shapes }: Answers): RegionKeys => {
-  const result: RegionKeys = { keys: [], kinds: [], sizes: [] };
-  const stateCount = shapes.length;
-  visitItems(names, (name) => {
-    const kind = new Int32Array(stateCount);
-    const paths: LabelPaths = { keyOf: [], nested: new Map(), tops: new Map() };
-    const keys = Array.from({ length: stateCount }, (_unused, stateIndex) => {
-      const shapeIndex = pathKind(shapes[stateIndex][name], paths);
-      kind[stateIndex] = shapeIndex;
-      return paths.keyOf[shapeIndex];
-    });
-    result.keys.push(keys);
-    result.kinds.push(kind);
-    result.sizes.push(paths.keyOf.length);
-  });
-  return result;
-};
-
-interface BugPaths {
-  graph: Graph;
-  pathStepIndex: Map<Step, number>;
-  stepLabels: Answers["labels"];
-  walk: Walk;
-}
-
-const hiddenStep = (bug: Bug, { graph, pathStepIndex, stepLabels, walk }: BugPaths): Step | undefined => {
-  const hidden = bug.path.find((item) => matchesNull(stepLabels[must(pathStepIndex, item.step)]));
-  if (!matchesUndefined(hidden)) {return hidden.step;}
-  const inLoop = loopOf(bug, walk.index);
-  if (!inLoop.size) {return undefined;}
-  const { from, to } = walk;
-  const leaving = stepLabels.findIndex((label, stepIndex) =>
-    inLoop.has(from[stepIndex]) && !inLoop.has(to[stepIndex]) && matchesNull(label),
-  );
-  return leaving === NO_STEP_INDEX ? undefined : graph.steps[leaving];
-};
-
-const validatePathLabels = (found: Bug[], paths: BugPaths): void => {
-  visitItems(found, (bug) => {
-    const hidden = hiddenStep(bug, paths);
-    if (!matchesUndefined(hidden)) {
-      const { action } = hidden;
-      const before = must(paths.graph.states, hidden.from).vars;
-      const after = must(paths.graph.states, hidden.to).vars;
-      unlabeled(action, { after, before }, bug);
-    }
-  });
-};
-
-interface RankedSteps {
-  drawnLabels: string[];
-  sorted: Int32Array;
-}
-
-const rankSteps = ({ from, to, action }: Walk, rank: Int32Array, stepLabels: Answers["labels"]): RankedSteps => {
-  const drawn: number[] = [];
-  const drawnLabels: string[] = [];
-  drawnLabels.length = stepLabels.length;
-  visitItems(stepLabels.keys(), (stepIndex) => {
-    const label = stepLabels[stepIndex];
-    if (!matchesNull(label)) {
-      drawn.push(stepIndex);
-      drawnLabels[stepIndex] = label;
-    }
-  });
-  const fromRank = new Int32Array(stepLabels.length);
-  const toRank = new Int32Array(stepLabels.length);
-  visitItems(fromRank.keys(), (stepIndex) => {
-    fromRank[stepIndex] = rank[from[stepIndex]];
-    toRank[stepIndex] = rank[to[stepIndex]];
-  });
-  return { drawnLabels, sorted: sortBy(Int32Array.from(drawn), [fromRank, toRank, action]) };
-};
-
-const flagsOfPath = (stepCount: number, indices: Map<Step, number>): Uint8Array => {
-  const flags = new Uint8Array(stepCount);
-  visitItems(indices.values(), (stepIndex) => {flags[stepIndex] = FLAG_SET;});
-  return flags;
-};
-
-interface ChangedRegions {
-  changed: Uint8Array;
-  sets: Set<string>;
-}
-
-interface RegionNotes {
-  notes: string[];
-  together: Set<string>;
-}
-
-const regionsByStep = ({ from, to }: Walk, regions: { kinds: Int32Array[]; names: string[] }, { drawnLabels, sorted }: RankedSteps): Map<string, ChangedRegions> => {
-  const { kinds, names } = regions;
-  const byLabel = new Map<string, ChangedRegions>();
-  if (names.length < MULTIPLE_REGIONS) {return byLabel;}
-  visitItems(sorted, (stepIndex) => {
-    const label = drawnLabels[stepIndex];
-    const existing = byLabel.get(label);
-    const entry = existing ?? { changed: new Uint8Array(names.length), sets: new Set<string>() };
-    if (matchesUndefined(existing)) {byLabel.set(label, entry);}
-    const changed: string[] = [];
-    visitItems(names.keys(), (regionIndex) => {
-      if (kinds[regionIndex][from[stepIndex]] !== kinds[regionIndex][to[stepIndex]]) {
-        changed.push(names[regionIndex]);
-        entry.changed[regionIndex] = FLAG_SET;
+export function labelGraph(
+  graph: Graph,
+  { index, from, to, action }: Walk,
+  answers: Answers,
+  rank: Int32Array,
+  found: Bug[],
+): Labels {
+  const { names, shapes, labels: stepLabels } = answers;
+  const n = shapes.length;
+  const m = stepLabels.length;
+  const onPath = new Set<Step>();
+  for (const b of found) for (const p of b.path) onPath.add(p.step);
+  const pathStepIndex = new Map<Step, number>();
+  if (onPath.size)
+    for (let j = 0; j < m; j++)
+      if (onPath.has(graph.steps[j])) pathStepIndex.set(graph.steps[j], j);
+  const R = names.length;
+  const keys: string[][] = [];
+  const kinds: Int32Array[] = [];
+  const sizes: number[] = [];
+  for (const name of names) {
+    const key = new Array<string>(n);
+    const kind = new Int32Array(n);
+    const tops = new Map<string, number>();
+    const nested = new Map<string, number>();
+    const keyOf: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const path = shapes[i][name];
+      const top = path.length === 1;
+      const seen = top ? tops : nested;
+      const k = top ? path[0] : tupleKey(path);
+      let c = seen.get(k);
+      if (c === undefined) {
+        seen.set(k, (c = keyOf.length));
+        keyOf.push(top ? tupleKey(path) : k);
       }
-    });
-    if (changed.length >= MULTIPLE_REGIONS) {entry.sets.add(list(changed));}
-  });
-  return byLabel;
-};
-
-const describeNotes = (byLabel: Map<string, ChangedRegions>, names: string[]): RegionNotes => {
+      key[i] = keyOf[c];
+      kind[i] = c;
+    }
+    keys.push(key);
+    kinds.push(kind);
+    sizes.push(keyOf.length);
+  }
+  for (const b of found) {
+    let t: Step | undefined;
+    for (const p of b.path)
+      if (stepLabels[must(pathStepIndex, p.step)] === null) {
+        t = p.step;
+        break;
+      }
+    if (!t) {
+      const inLoop = loopOf(b, index);
+      if (inLoop.size)
+        for (let j = 0; j < m; j++)
+          if (inLoop.has(from[j]) && !inLoop.has(to[j]) && stepLabels[j] === null) {
+            t = graph.steps[j];
+            break;
+          }
+    }
+    if (t) unlabeled(t.action, must(graph.states, t.from).vars, must(graph.states, t.to).vars, b);
+  }
+  const drawn: number[] = [];
+  const drawnLabels = new Array<string>(m);
+  for (let j = 0; j < m; j++) {
+    const label = stepLabels[j];
+    if (label === null) continue;
+    drawn.push(j);
+    drawnLabels[j] = label;
+  }
+  const fromRank = new Int32Array(m);
+  const toRank = new Int32Array(m);
+  for (let j = 0; j < m; j++) {
+    fromRank[j] = rank[from[j]];
+    toRank[j] = rank[to[j]];
+  }
+  const sorted = sortBy(Int32Array.from(drawn), [fromRank, toRank, action]);
+  const pathSteps = new Uint8Array(m);
+  for (const j of pathStepIndex.values()) pathSteps[j] = 1;
+  const byLabel = new Map<string, { changed: Uint8Array; sets: Set<string> }>();
+  if (R > 1)
+    for (const j of sorted) {
+      let entry = byLabel.get(drawnLabels[j]);
+      if (!entry)
+        byLabel.set(drawnLabels[j], (entry = { changed: new Uint8Array(R), sets: new Set() }));
+      const changed: string[] = [];
+      for (let r = 0; r < R; r++)
+        if (kinds[r][from[j]] !== kinds[r][to[j]]) {
+          changed.push(names[r]);
+          entry.changed[r] = 1;
+        }
+      if (changed.length > 1) entry.sets.add(list(changed));
+    }
   const together = new Set<string>();
-  visitItems(byLabel, ([text, { sets }]) => {if (sets.size) {together.add(text);}});
+  for (const [text, { sets }] of byLabel) if (sets.size) together.add(text);
   const notes: string[] = [];
-  visitItems(byLabel, ([text, entry]) => {
+  for (const [text, entry] of byLabel) {
     const changed: string[] = [];
-    visitItems(entry.changed.keys(), (regionIndex) => {
-      if (entry.changed[regionIndex]) {changed.push(names[regionIndex]);}
-    });
-    if (changed.length < MULTIPLE_REGIONS) {return;}
+    for (let r = 0; r < R; r++) if (entry.changed[r]) changed.push(names[r]);
+    if (changed.length < 2) continue;
     if (!together.has(text)) {
       notes.push(`The step ${text} changes only one of ${list(changed)} at a time.`);
-      return;
+      continue;
     }
     const sets = [...entry.sets];
-    const wording = sets.length >= MULTIPLE_REGIONS ? `${sets.join(", or ")},` : sets[FIRST_LABEL_INDEX];
-    notes.push(`The step ${text} changes ${wording} at the same time.`);
-  });
-  return { notes, together };
-};
-
-// oxlint-disable-next-line eslint/max-params -- Preserve the existing graph labelling entry point used by Statechart's standalone pipeline.
-export const labelGraph = function labelGraph(graph: Graph, walk: Walk, answers: Answers, rank: Int32Array, found: Bug[]): Labels {
-  const { labels: stepLabels, names } = answers;
-  const stepCount = stepLabels.length;
-  const pathStepIndex = pathIndices(graph, stepLabels, found);
-  const { keys, kinds, sizes } = regionKeys(answers);
-  validatePathLabels(found, { graph, pathStepIndex, stepLabels, walk });
-  const ranked = rankSteps(walk, rank, stepLabels);
-  const pathSteps = flagsOfPath(stepCount, pathStepIndex);
-  const { notes, together } = describeNotes(regionsByStep(walk, { kinds, names }, ranked), names);
-  // oxlint-disable-next-line eslint/sort-keys -- Preserve serialized answers and derived labels in their existing order.
-  return { ...answers, drawnLabels: ranked.drawnLabels, keys, kinds, sizes, sorted: ranked.sorted, pathStepIndex, pathSteps, together, notes };
-};
-
-interface StoryInput {
-  graph: Graph;
-  index: Walk["index"];
-  labels: Labels;
+    notes.push(
+      `The step ${text} changes ${sets.length > 1 ? `${sets.join(", or ")},` : sets[0]} at the same time.`,
+    );
+  }
+  return {
+    ...answers,
+    drawnLabels,
+    keys,
+    kinds,
+    sizes,
+    sorted,
+    pathStepIndex,
+    pathSteps,
+    together,
+    notes,
+  };
 }
 
-const storyOf = (bug: Bug, { graph, index, labels }: StoryInput): Story => {
-  const { shapes, drawnLabels, pathStepIndex } = labels;
-  const shapeAt = (id: string): Answers["shapes"][number] => shapes[must(index, id)];
-  const story: Story = [{ state: shapeAt(bug.start) }];
-  const cursor = { from: bug.start };
-  visitItems(bug.path, (item) => {
-    const label = drawnLabels[must(pathStepIndex, item.step)];
-    if (matchesNull(label)) {
-      const { action } = item;
-      const before = must(graph.states, cursor.from).vars;
-      const after = must(graph.states, item.state).vars;
-      unlabeled(action, { after, before }, bug);
-    }
-    // oxlint-disable-next-line eslint/sort-keys -- Preserve step then state in serialized counterexample stories.
-    story.push({ step: label, state: shapeAt(item.state) });
-    cursor.from = item.state;
-  });
-  return story;
-};
+type Told<Id> = { rule: Rule; start: Id; path: { action: string; state: Id }[]; loop?: number };
 
-// oxlint-disable-next-line eslint/max-params -- Preserve the established story construction entry point.
-export const storiesOf = (graph: Graph, found: Bug[], { index }: Walk, labels: Labels): Map<Bug, Story> => {
-  const stories = new Map<Bug, Story>();
-  visitItems(found, (bug) => {stories.set(bug, storyOf(bug, { graph, index, labels }));});
+function tell<Id, B extends Told<Id>>(
+  states: ReadonlyMap<Id, { vars: Vars }>,
+  found: B[],
+  shapeAt: (id: Id) => Shape,
+  labelAt: (bug: B, k: number, from: Id) => string | Hidden,
+) {
+  const vars = (id: Id) => must(states, id).vars;
+  const stories = new Map<B, Story>();
+  for (const bug of found) {
+    const story: Story = [{ state: shapeAt(bug.start) }];
+    let from: Id = bug.start;
+    for (const [k, p] of bug.path.entries()) {
+      const step = labelAt(bug, k, from);
+      if (step === null) unlabeled(p.action, vars(from), vars(p.state), bug);
+      story.push({ step, state: shapeAt(p.state) });
+      from = p.state;
+    }
+    stories.set(bug, story);
+  }
   return stories;
-};
+}
+
+export const storiesOf = (
+  graph: Graph,
+  found: Bug[],
+  { index }: Walk,
+  { shapes, drawnLabels, pathStepIndex }: Labels,
+) =>
+  tell(
+    graph.states,
+    found,
+    (id) => shapes[must(index, id)],
+    (bug, k) => drawnLabels[must(pathStepIndex, bug.path[k].step)],
+  );

@@ -33,3 +33,19 @@ jobs:
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
           vp check
           vp node --test tests/*.test.mjs
+
+      - name: Test standalone skill scripts
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
+          vp test run plugins/totto2727-documentation/skills/audit-english-docs/scripts
+          vp exec bun test plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr
+          # Match the TLC release and checksum pinned by the upstream statechart runner.
+          export TLA2TOOLS="$RUNNER_TEMP/tla2tools.jar"
+          curl --fail --location --silent --show-error \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar \
+            --output "$TLA2TOOLS"
+          printf '%s  %s\n' 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88 "$TLA2TOOLS" | sha256sum --check
+          java -version
+          vp node --disable-warning=ExperimentalWarning --test plugins/totto2727-verification/skills/statechart/scripts/test/*.test.ts

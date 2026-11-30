@@ -1,176 +1,87 @@
 #!/usr/bin/env node
 
-// oxlint-disable-next-line rules/no-node-imports -- Run Git with the standalone corpus builder's native child process API.
 import { execFile } from "node:child_process";
-// oxlint-disable-next-line rules/no-node-imports -- Read and write corpus files from the standalone Node.js CLI.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-// oxlint-disable-next-line rules/no-node-imports -- Resolve Git checkout paths without requiring packages in the target checkout.
-import path from "node:path";
-// oxlint-disable-next-line rules/no-node-imports -- Await the native Git child process without an additional runtime dependency.
+import { dirname, isAbsolute, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import {
-  asArray,
-  asRecord,
-  corpusVersion,
-  defaultThreshold,
-  hasEntries,
-  noEntries,
-  nonempty,
-  requireValue,
-  validateSamples,
-} from "./history-corpus-labels.mjs";
-import { scoreReport } from "./history-corpus-score.mjs";
-import { matchesString, matchesUndefined } from "./native-predicates.mjs";
 
-export { scoreReport } from "./history-corpus-score.mjs";
-
-/** @typedef {import("./history-corpus-labels.mjs").RuleScope} RuleScope */
-
-// oxlint-disable-next-line typescript/strict-void-return -- Node's native execFile promisifier preserves the Git failure and its captured output.
 const execute = promisify(execFile);
-const defaultSpec = path.resolve(import.meta.dirname, "../references/history-corpus.json");
-const defaultRules = path.resolve(import.meta.dirname, "../references/rules.json");
-const firstSampleId = 1;
-const sampleIdWidth = 4;
-const gitOutputLimit = 16_777_216;
-const jsonIndent = 2;
-const optionPrefix = "--";
-const optionFields = 2;
-const optionValueOffset = 1;
-const firstCliArgument = 2;
-/** @typedef {{ outputDir: string, repository: string, rulesPath?: string, specPath?: string, split?: string }} PrepareOptions */
-/** @typedef {{ labelsPath: string, outputPath: string, reportPath: string }} ScoreOptions */
+const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+const defaultSpec = resolve(scriptDirectory, "../references/history-corpus.json");
+const defaultRules = resolve(scriptDirectory, "../references/rules.json");
+const choices = new Set(["pass", "fail", "not_applicable", "insufficient_context"]);
 
-/** @type {(rulesPath: string) => Promise<Map<string, RuleScope>>} */
-const readRuleScopes = async (rulesPath) => {
-  const rules = asArray(JSON.parse(await readFile(rulesPath, "utf8")));
-  requireValue(!matchesUndefined(rules), "Rules must be an array");
-  /** @type {Map<string, RuleScope>} */
-  const scopes = new Map();
-  rules.forEach((rawRule) => {
-    const rule = asRecord(rawRule);
-    const id = rule?.id;
-    requireValue(nonempty(id) && !scopes.has(id), "Rules must have unique IDs");
-    const scope = rule?.scope ?? "section";
-    requireValue(scope === "section" || scope === "page", "Invalid rule scope");
-    scopes.set(id, scope);
-  });
-  return scopes;
-};
+function requireValue(condition, message) {
+  if (!condition) throw new Error(message);
+}
 
-/** @typedef {import("./history-corpus-labels.mjs").CorpusSample} CorpusSample */
-/** @typedef {{ endLine: number, headingPath: string[], id: string, startLine: number }} CorpusSection */
-/** @typedef {{ audience: string, id: string, path: string, purpose: string, ruleIds: string[], sections: CorpusSection[] }} CorpusDocument */
-/** @typedef {Record<string, unknown> & { documentId: string, ruleScopes: Record<string, RuleScope | undefined> }} CorpusLabel */
-/** @typedef {{ documents: CorpusDocument[], model: string, rulesFile: string, threshold: number }} CorpusManifest */
-/** @type {(samples: CorpusSample[], split: string) => { documentId: string, sample: CorpusSample }[]} */
-const selectSamples = (samples, split) => {
-  const selected = samples
-    .map((sample, index) => ({
-      documentId: `sample-${String(index + firstSampleId).padStart(sampleIdWidth, "0")}`,
-      sample,
-    }))
-    .filter(({ sample }) => split === "all" || sample.split === split);
-  requireValue(hasEntries(selected), "No samples selected");
-  return selected;
-};
+function nonempty(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
 
-/** @type {(sample: CorpusSample, repository: string, scopes: Map<string, RuleScope>) => Promise<string>} */
-const loadPage = async (sample, repository, scopes) => {
-  requireValue(
-    sample.ruleIds.every((id) => scopes.has(id)),
-    `Unknown rule in ${sample.id}`,
-  );
-  const { stdout: page } = await execute(
-    "git",
-    [
-      "-C",
-      path.resolve(repository),
-      "show",
-      "--no-ext-diff",
-      "--no-textconv",
-      `${sample.revision}:${sample.path}`,
-    ],
-    { encoding: "utf8", maxBuffer: gitOutputLimit },
-  );
-  requireValue(
-    sample.endLine <= page.split(/(?<=\n)/u).length && nonempty(page),
-    `Source range exceeds page: ${sample.id}`,
-  );
-  return page;
-};
+function record(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
-/**
- * @param {ReturnType<typeof selectSamples>} selected - Samples with stable document IDs.
- * @param {string} repository - The checkout containing the pinned file revisions.
- * @param {Map<string, RuleScope>} scopes - The rule scopes declared in the rule file.
- * @returns {Promise<{ documents: CorpusDocument[], labels: CorpusLabel[], pages: { page: string, path: string }[] }>} The documents, labels, and source pages in corpus order.
- */
-const collectCorpusFiles = async (selected, repository, scopes) => {
-  const documents = [];
-  const labels = [];
-  const pages = [];
-  // oxlint-disable-next-line rules/no-for-loops -- Read one pinned Git sample at a time to preserve error order.
-  for (const { sample, documentId } of selected) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Report the first source read error in corpus order.
-    const page = await loadPage(sample, repository, scopes);
-    const fileName = `${documentId}.md`;
-    pages.push({ page, path: fileName });
-    /* oxlint-disable eslint/sort-keys -- Preserve the document and section field order in the saved manifest. */
-    documents.push({
-      id: documentId,
-      path: fileName,
-      purpose: sample.purpose,
-      audience: sample.audience,
-      sections: [
-        {
-          id: "target",
-          startLine: sample.startLine,
-          endLine: sample.endLine,
-          headingPath: sample.headingPath ?? [],
-        },
-      ],
-      ruleIds: sample.ruleIds,
-    });
-    /* oxlint-enable eslint/sort-keys */
-    labels.push({
-      ...sample.original,
-      documentId,
-      ruleScopes: Object.fromEntries(sample.ruleIds.map((id) => [id, scopes.get(id)])),
-    });
+function validateSamples(raw) {
+  const samples = Array.isArray(raw) ? raw : raw?.samples;
+  requireValue(Array.isArray(samples) && samples.length > 0, "Corpus must contain samples");
+  const ids = new Set();
+  const families = new Map();
+  for (const sample of samples) {
+    requireValue(record(sample), "Each sample must be an object");
+    for (const field of ["id", "family", "purpose", "audience", "path"])
+      requireValue(nonempty(sample[field]), `Sample ${field} must be non-empty`);
+    requireValue(!ids.has(sample.id), `Duplicate sample id: ${sample.id}`);
+    ids.add(sample.id);
+    requireValue(["calibration", "holdout"].includes(sample.split), "Invalid sample split");
+    requireValue(
+      !families.has(sample.family) || families.get(sample.family) === sample.split,
+      `Family crosses calibration and holdout: ${sample.family}`,
+    );
+    families.set(sample.family, sample.split);
+    requireValue(
+      typeof sample.revision === "string" && /^(?:[a-f\d]{40}|[a-f\d]{64})$/i.test(sample.revision),
+      "Each revision must be a full Git object ID",
+    );
+    requireValue(
+      !isAbsolute(sample.path) &&
+        !sample.path.includes("\0") &&
+        !sample.path.split("/").some((part) => part === ".." || part === ""),
+      "Sample path must be repository-relative without traversal",
+    );
+    requireValue(
+      Number.isInteger(sample.startLine) &&
+        Number.isInteger(sample.endLine) &&
+        sample.startLine > 0 &&
+        sample.endLine >= sample.startLine,
+      "Invalid source line range",
+    );
+    requireValue(
+      Array.isArray(sample.ruleIds) &&
+        sample.ruleIds.length > 0 &&
+        sample.ruleIds.every(nonempty) &&
+        new Set(sample.ruleIds).size === sample.ruleIds.length,
+      "Sample ruleIds must be unique non-empty strings",
+    );
+    requireValue(
+      record(sample.expected) &&
+        Object.entries(sample.expected).every(
+          ([id, value]) => sample.ruleIds.includes(id) && ["pass", "fail"].includes(value),
+        ),
+      "Expected labels must map selected rules to pass or fail",
+    );
+    requireValue(
+      sample.headingPath === undefined ||
+        (Array.isArray(sample.headingPath) && sample.headingPath.every(nonempty)),
+      "headingPath must be an array of non-empty strings",
+    );
   }
-  return { documents, labels, pages };
-};
+  return samples;
+}
 
-/** @type {(outputDir: string, files: { labelFile: object, manifest: object, pages: Awaited<ReturnType<typeof collectCorpusFiles>>["pages"] }) => Promise<void>} */
-const writeCorpusFiles = async (outputDir, { labelFile, manifest, pages }) => {
-  await mkdir(outputDir, { recursive: true });
-  // oxlint-disable-next-line rules/no-for-loops -- Write pages in corpus order before the two index files.
-  for (const { path: fileName, page } of pages) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Preserve the first output error and the existing write order.
-    await writeFile(path.resolve(outputDir, fileName), page, { flag: "wx" });
-  }
-  await writeFile(
-    path.resolve(outputDir, "manifest.json"),
-    `${JSON.stringify(manifest, undefined, jsonIndent)}\n`,
-    {
-      flag: "wx",
-    },
-  );
-  await writeFile(
-    path.resolve(outputDir, "labels.json"),
-    `${JSON.stringify(labelFile, undefined, jsonIndent)}\n`,
-    {
-      flag: "wx",
-    },
-  );
-};
-
-/**
- * @param {PrepareOptions} options - The pinned corpus inputs and output directory.
- * @returns {Promise<{ labels: { samples: CorpusLabel[], version: number }, manifest: CorpusManifest }>} The corpus manifest and sealed labels.
- */
-export const prepareCorpus = async function ({
+export async function prepareCorpus({
   repository,
   outputDir,
   split = "all",
@@ -183,100 +94,346 @@ export const prepareCorpus = async function ({
   );
   requireValue(["calibration", "holdout", "all"].includes(split), "Invalid split");
   const samples = validateSamples(JSON.parse(await readFile(specPath, "utf8")));
-  const scopes = await readRuleScopes(rulesPath);
-  const selected = selectSamples(samples, split);
-  const { documents, labels, pages } = await collectCorpusFiles(selected, repository, scopes);
-  /* oxlint-disable eslint/sort-keys -- Preserve the field order of the prepared manifest and sealed labels. */
+  const rules = JSON.parse(await readFile(rulesPath, "utf8"));
+  requireValue(Array.isArray(rules), "Rules must be an array");
+  const scopes = new Map();
+  for (const rule of rules) {
+    requireValue(nonempty(rule?.id) && !scopes.has(rule.id), "Rules must have unique IDs");
+    requireValue(["section", "page"].includes(rule.scope ?? "section"), "Invalid rule scope");
+    scopes.set(rule.id, rule.scope ?? "section");
+  }
+  const selected = samples
+    .map((sample, index) => ({
+      sample,
+      documentId: `sample-${String(index + 1).padStart(4, "0")}`,
+    }))
+    .filter(({ sample }) => split === "all" || sample.split === split);
+  requireValue(selected.length > 0, "No samples selected");
+  const documents = [];
+  const labels = [];
+  const pages = [];
+  for (const { sample, documentId } of selected) {
+    requireValue(
+      sample.ruleIds.every((id) => scopes.has(id)),
+      `Unknown rule in ${sample.id}`,
+    );
+    const { stdout: page } = await execute(
+      "git",
+      [
+        "-C",
+        resolve(repository),
+        "show",
+        "--no-ext-diff",
+        "--no-textconv",
+        `${sample.revision}:${sample.path}`,
+      ],
+      { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    );
+    requireValue(
+      sample.endLine <= page.split(/(?<=\n)/).length && page.trim().length > 0,
+      `Source range exceeds page: ${sample.id}`,
+    );
+    const path = `${documentId}.md`;
+    pages.push({ path, page });
+    documents.push({
+      id: documentId,
+      path,
+      purpose: sample.purpose,
+      audience: sample.audience,
+      sections: [
+        {
+          id: "target",
+          startLine: sample.startLine,
+          endLine: sample.endLine,
+          headingPath: sample.headingPath ?? [],
+        },
+      ],
+      ruleIds: sample.ruleIds,
+    });
+    labels.push({
+      ...sample,
+      documentId,
+      ruleScopes: Object.fromEntries(sample.ruleIds.map((id) => [id, scopes.get(id)])),
+    });
+  }
   const manifest = {
-    rulesFile: path.resolve(rulesPath),
+    rulesFile: resolve(rulesPath),
     model: "typesafe/jev",
-    threshold: defaultThreshold,
+    threshold: 0.8,
     documents,
   };
-  const labelFile = { version: corpusVersion, samples: labels };
-  /* oxlint-enable eslint/sort-keys */
-  await writeCorpusFiles(outputDir, { labelFile, manifest, pages });
-  // oxlint-disable-next-line eslint/sort-keys -- Preserve the native preparation result's field order.
+  const labelFile = { version: 1, samples: labels };
+  await mkdir(outputDir, { recursive: true });
+  for (const { path, page } of pages)
+    await writeFile(resolve(outputDir, path), page, { flag: "wx" });
+  await writeFile(resolve(outputDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, {
+    flag: "wx",
+  });
+  await writeFile(resolve(outputDir, "labels.json"), `${JSON.stringify(labelFile, null, 2)}\n`, {
+    flag: "wx",
+  });
   return { manifest, labels: labelFile };
-};
+}
 
-/** @type {(options: ScoreOptions) => Promise<ReturnType<typeof scoreReport>>} */
-export const scoreCorpus = async function ({ reportPath, labelsPath, outputPath }) {
-  /** @type {unknown} */
+function counters() {
+  return {
+    total: 0,
+    labeled: 0,
+    exploratory: 0,
+    expectedPass: 0,
+    expectedFail: 0,
+    predictedPass: 0,
+    predictedFail: 0,
+    truePositive: 0,
+    trueNegative: 0,
+    falseAcceptance: 0,
+    falseRejection: 0,
+    abstention: 0,
+    infrastructureError: 0,
+    missing: 0,
+  };
+}
+
+function addCount(count, row) {
+  count.total += 1;
+  count[row.expected === null ? "exploratory" : "labeled"] += 1;
+  if (row.expected !== null) count[row.expected === "pass" ? "expectedPass" : "expectedFail"] += 1;
+  if (row.outcome === "pass" || row.outcome === "fail") {
+    count[row.outcome === "pass" ? "predictedPass" : "predictedFail"] += 1;
+    if (row.expected === "fail")
+      count[row.outcome === "fail" ? "truePositive" : "falseAcceptance"] += 1;
+    else if (row.expected === "pass")
+      count[row.outcome === "pass" ? "trueNegative" : "falseRejection"] += 1;
+  } else count[row.outcome] += 1;
+  if (row.reason === "missing") count.missing += 1;
+}
+
+export function scoreReport(report, labels) {
+  requireValue(
+    record(report) && Array.isArray(report.evaluations),
+    "Report must contain evaluations",
+  );
+  const samples = validateSamples(labels);
+  const threshold = report.threshold ?? 0.8;
+  requireValue(
+    Number.isFinite(threshold) && threshold >= 0 && threshold <= 1,
+    "Invalid report threshold",
+  );
+  const expected = new Map();
+  const documents = new Set();
+  const key = (documentId, ruleId) => JSON.stringify([documentId, ruleId]);
+  for (const sample of samples) {
+    requireValue(
+      nonempty(sample.documentId) && !documents.has(sample.documentId),
+      "Labels need unique documentIds",
+    );
+    documents.add(sample.documentId);
+    for (const ruleId of sample.ruleIds) {
+      const scope = sample.ruleScopes?.[ruleId] ?? "section";
+      requireValue(["section", "page"].includes(scope), "Invalid label rule scope");
+      expected.set(key(sample.documentId, ruleId), { sample, ruleId, scope, matches: [] });
+    }
+  }
+  const issues = [];
+  for (const evaluation of report.evaluations) {
+    if (!record(evaluation) || !Array.isArray(evaluation.questions)) {
+      issues.push({ kind: "malformed_evaluation" });
+      continue;
+    }
+    if (!documents.has(evaluation.documentId))
+      issues.push({ kind: "unexpected_document", documentId: evaluation.documentId });
+    const answers = Array.isArray(evaluation.answers) ? evaluation.answers : [];
+    const questionIds = new Set(evaluation.questions.map((question) => question?.id));
+    const ambiguousIds = new Set(
+      evaluation.questions
+        .filter(
+          (question, index, all) => all.findIndex((other) => other?.id === question?.id) !== index,
+        )
+        .map((question) => question?.id),
+    );
+    for (const answer of answers) {
+      if (!questionIds.has(answer?.questionId))
+        issues.push({
+          kind: "unexpected_answer",
+          documentId: evaluation.documentId,
+          questionId: answer?.questionId,
+        });
+    }
+    for (const question of evaluation.questions) {
+      if (!nonempty(question?.id) || ambiguousIds.has(question.id)) {
+        issues.push({
+          kind: "ambiguous_question_id",
+          documentId: evaluation.documentId,
+          questionId: question?.id,
+        });
+        continue;
+      }
+      const target = expected.get(key(evaluation.documentId, question?.rule?.id));
+      if (
+        !target ||
+        evaluation.scope !== target.scope ||
+        (target.scope === "section" &&
+          (evaluation.section?.id !== "target" ||
+            evaluation.section.sourceRange?.startLine !== target.sample.startLine ||
+            evaluation.section.sourceRange?.endLine !== target.sample.endLine))
+      ) {
+        issues.push({
+          kind: "unexpected_question",
+          documentId: evaluation.documentId,
+          questionId: question?.id,
+        });
+        continue;
+      }
+      target.matches.push({
+        evaluation,
+        question,
+        answers: answers.filter((answer) => answer?.questionId === question.id),
+      });
+    }
+  }
+  const rows = [];
+  let missing = 0;
+  let duplicates = 0;
+  for (const { sample, ruleId, matches } of expected.values()) {
+    const row = {
+      documentId: sample.documentId,
+      sampleId: sample.id,
+      family: sample.family,
+      split: sample.split,
+      ruleId,
+      expected: Object.hasOwn(sample.expected, ruleId) ? sample.expected[ruleId] : null,
+      outcome: "infrastructureError",
+    };
+    if (matches.length === 0) {
+      row.reason = "missing";
+      missing += 1;
+    } else if (matches.length > 1) {
+      row.reason = "duplicate_question";
+      duplicates += matches.length - 1;
+    } else {
+      const { evaluation, answers } = matches[0];
+      const answer = answers[0];
+      if (evaluation.status !== "complete")
+        row.reason = evaluation.status === "error" ? "evaluation_error" : "not_evaluated";
+      else if (answers.length !== 1) {
+        row.reason = answers.length === 0 ? "missing" : "duplicate_answer";
+        if (answers.length === 0) missing += 1;
+        else duplicates += answers.length - 1;
+      } else if (
+        !choices.has(answer.choice) ||
+        !Number.isFinite(answer.confidence) ||
+        answer.confidence < 0 ||
+        answer.confidence > 1
+      ) {
+        row.reason = "malformed_answer";
+      } else {
+        row.choice = answer.choice;
+        row.confidence = answer.confidence;
+        if (
+          !["pass", "fail"].includes(answer.choice) ||
+          answer.confidence < threshold ||
+          (answer.choice === "pass" && answer.reviewRequired === true)
+        ) {
+          row.outcome = "abstention";
+          row.reason =
+            answer.confidence < threshold
+              ? "low_confidence"
+              : answer.choice === "pass"
+                ? "review_required"
+                : answer.choice;
+        } else row.outcome = answer.choice;
+      }
+    }
+    rows.push(row);
+  }
+  const totals = counters();
+  const perRule = new Map();
+  const perFamily = new Map();
+  for (const row of rows) {
+    if (!perRule.has(row.ruleId)) perRule.set(row.ruleId, counters());
+    if (!perFamily.has(row.family)) perFamily.set(row.family, counters());
+    for (const count of [totals, perRule.get(row.ruleId), perFamily.get(row.family)])
+      addCount(count, row);
+  }
+  return {
+    version: 1,
+    positiveClass: "fail",
+    threshold,
+    coverage: {
+      expected: expected.size,
+      labeled: rows.filter((row) => row.expected !== null).length,
+      exploratory: rows.filter((row) => row.expected === null).length,
+      matched: [...expected.values()].filter((target) => target.matches.length > 0).length,
+      missing,
+      duplicates,
+      unexpected: issues.length,
+      exact: missing === 0 && duplicates === 0 && issues.length === 0,
+    },
+    totals,
+    perRule: Object.fromEntries(perRule),
+    perFamily: Object.fromEntries(perFamily),
+    rows,
+    issues,
+  };
+}
+
+export async function scoreCorpus({ reportPath, labelsPath, outputPath }) {
   const report = JSON.parse(await readFile(reportPath, "utf8"));
-  /** @type {unknown} */
   const labels = JSON.parse(await readFile(labelsPath, "utf8"));
   const result = scoreReport(report, labels);
-  await writeFile(outputPath, `${JSON.stringify(result, undefined, jsonIndent)}\n`, { flag: "wx" });
+  await writeFile(outputPath, `${JSON.stringify(result, null, 2)}\n`, { flag: "wx" });
   return result;
-};
+}
 
-/** @type {(state: { allowed: Set<string>, options: Record<string, string> }, flag: unknown, value: unknown) => void} */
-const acceptOption = ({ allowed, options }, rawFlag, value) => {
-  const flag = matchesString(rawFlag) ? rawFlag : "";
-  const flagName = flag.slice(optionPrefix.length);
-  requireValue(flag.startsWith(optionPrefix) && allowed.has(flagName), `Unknown argument: ${flag}`);
-  requireValue(nonempty(value) && !value.startsWith(optionPrefix), `Missing value for ${flag}`);
-  requireValue(matchesUndefined(options[flagName]), `Duplicate argument: ${flag}`);
-  options[flagName] = value;
-};
-
-/**
- * @param {string[]} argv - User arguments after the native script path.
- * @returns {{ command: "prepare" | "score", options: Record<string, string> }} The selected command and its supplied options.
- */
-export const parseArguments = function (argv) {
+export function parseArguments(argv) {
   const [command, ...argumentsList] = argv;
-  requireValue(command === "prepare" || command === "score", "Expected prepare or score command");
   const allowed =
     command === "prepare"
       ? new Set(["repository", "output-dir", "split", "spec", "rules"])
-      : new Set(["report", "labels", "output"]);
-  /** @type {Record<string, string>} */
+      : command === "score"
+        ? new Set(["report", "labels", "output"])
+        : null;
+  requireValue(allowed, "Expected prepare or score command");
   const options = {};
-  const optionState = { allowed, options };
-  argumentsList.forEach((flag, index) => {
-    if (index % optionFields === noEntries) {
-      acceptOption(optionState, flag, argumentsList[index + optionValueOffset]);
-    }
-  });
-  Iterator.from(
-    command === "prepare" ? ["repository", "output-dir"] : ["report", "labels", "output"],
-  ).forEach((required) => {
-    requireValue(Boolean(options[required]), `--${required} is required`);
-  });
+  for (let index = 0; index < argumentsList.length; index += 2) {
+    const flags = argumentsList[index];
+    const flag = typeof flags === "string" ? flags : "";
+    const value = argumentsList[index + 1];
+    requireValue(flag.startsWith("--") && allowed.has(flag.slice(2)), `Unknown argument: ${flag}`);
+    requireValue(nonempty(value) && !value.startsWith("--"), `Missing value for ${flag}`);
+    requireValue(options[flag.slice(2)] === undefined, `Duplicate argument: ${flag}`);
+    options[flag.slice(2)] = value;
+  }
+  for (const required of command === "prepare"
+    ? ["repository", "output-dir"]
+    : ["report", "labels", "output"])
+    requireValue(options[required], `--${required} is required`);
   return { command, options };
-};
+}
 
-const main = async function () {
+async function main() {
   try {
-    const { command, options } = parseArguments(process.argv.slice(firstCliArgument));
+    const { command, options } = parseArguments(process.argv.slice(2));
     if (command === "prepare") {
       await prepareCorpus({
-        outputDir: options["output-dir"],
         repository: options.repository,
-        rulesPath: options.rules,
-        specPath: options.spec,
+        outputDir: options["output-dir"],
         split: options.split,
+        specPath: options.spec,
+        rulesPath: options.rules,
       });
     } else {
       const result = await scoreCorpus({
+        reportPath: options.report,
         labelsPath: options.labels,
         outputPath: options.output,
-        reportPath: options.report,
       });
-      if (!result.coverage.exact || result.totals.infrastructureError > noEntries) {
-        process.exitCode = 1;
-      }
+      if (!result.coverage.exact || result.totals.infrastructureError > 0) process.exitCode = 1;
     }
   } catch (error) {
-    // oxlint-disable-next-line rules/no-instanceof-error, rules/no-error-property-access -- Keep the installed CLI's native Error message and its fallback for thrown values.
-    const message = error instanceof Error ? error.message : "History corpus operation failed";
-    process.stderr.write(`${message}\n`);
+    console.error(error instanceof Error ? error.message : "History corpus operation failed");
     process.exitCode = 2;
   }
-};
-
-if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  await main();
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

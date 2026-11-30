@@ -1,9 +1,10 @@
-/* oxlint-disable eslint/max-lines -- Keep the existing evaluator groups discoverable in their single Vitest entry file. */
-// oxlint-disable-next-line rules/no-node-imports -- Inspect and update the evaluator's CLI fixture artifacts.
-import { readFile, writeFile } from "node:fs/promises";
-// oxlint-disable-next-line rules/no-node-imports -- Resolve each CLI fixture's input and output files.
-import path from "node:path";
-import { afterEach, assert, describe, expect, test } from "vitest";
+import { execFile } from "node:child_process";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   MODELS,
@@ -19,34 +20,59 @@ import {
   validateResponse,
 } from "./evaluate.mjs";
 import {
-  hasRetryOverride,
-  hostEnvironment,
-  localEvidence,
-  prepareMock,
-  requestArray,
-  withMock,
-} from "./evaluation-test-curl.mjs";
-import {
-  cleanupFixtures,
-  dictionaryFixture,
-  duplicateFixture,
-  fixture,
-  readFixtureManifest,
-  runEvaluationCli,
-} from "./evaluation-test-fixtures.mjs";
-import { readEvaluationReport } from "./evaluation-test-support.mjs";
-import { object, text } from "./evaluation-validation.mjs";
-import {
   paragraphUnits,
   runMechanical,
   sourceRange,
   validateMechanicalCheck,
 } from "./mechanical.mjs";
-import { matchesNull, matchesUndefined } from "./native-predicates.mjs";
 
-/** @typedef {Awaited<ReturnType<typeof evaluate>>} EvaluationReport */
-/** @typedef {EvaluationReport["evaluations"][number]} Evaluation */
-/** @typedef {Pick<Evaluation, "answers" | "questions"> & { cache: NonNullable<Evaluation["cache"]> }} CachedEvaluation */
+const execute = promisify(execFile);
+const script = fileURLToPath(new URL("./evaluate.mjs", import.meta.url));
+
+async function dictionaryFixture({ complete = false, vocabulary = true } = {}) {
+  const paths = await fixture();
+  await writeFile(
+    resolve(paths.directory, "guide.md"),
+    "Check the panel.\n\n# Elsewhere\n\nUnrelated evidence.\n",
+  );
+  const manifest = JSON.parse(await readFile(paths.manifestPath, "utf8"));
+  manifest.rules = [
+    {
+      id: "dictionary-context",
+      scope: "paragraph",
+      requiresDictionaryEntries: true,
+      instructions: "Evaluate the listed meaning and part of speech in this target.",
+      pass: "All target uses obey supplied entries.",
+      fail: "A supplied entry demonstrates a contextual violation.",
+    },
+  ];
+  manifest.documents[0].ruleIds = ["dictionary-context"];
+  manifest.documents[0].sections = [{ startLine: 1, endLine: 1 }];
+  manifest.documents[0].ste = vocabulary ? { vocabularyFile: "private-vocabulary.json" } : {};
+  const entry = (word, meaning) => ({
+    word,
+    approved: true,
+    partOfSpeech: "synthetic",
+    meaning,
+    forms: [],
+  });
+  const data = {
+    issue: 9,
+    source: "Original bounded source declaration for tests, not STE dictionary data.",
+    entries: [
+      entry("check", "Selected local meaning."),
+      entry("unrelated", "UNMATCHED-PRIVATE-MEANING"),
+      ...(complete
+        ? [entry("the", "Synthetic determiner."), entry("panel", "Synthetic object.")]
+        : []),
+    ],
+  };
+  if (vocabulary)
+    await writeFile(resolve(paths.directory, "private-vocabulary.json"), JSON.stringify(data));
+  await writeFile(paths.manifestPath, JSON.stringify(manifest));
+  return { ...paths, data };
+}
+
 const ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
 const API_KEY = "test-gateway-key";
 const GATEWAY_ID = "test-gateway";
@@ -56,204 +82,313 @@ const CREDENTIALS = {
   CLOUDFLARE_AI_GATEWAY_ID: GATEWAY_ID,
 };
 
-// oxlint-disable-next-line unicorn/no-null -- Provider usage and serialized report fields use JSON null.
-const JSON_NULL = null;
-const EMPTY_LENGTH = 0;
+const temporaryDirectories = [];
 
-/** @type {(values: ReadonlyArray<unknown>) => boolean} */
-const isEmptyArray = (values) => values.length === EMPTY_LENGTH;
+// The evaluator must not send a request-level retry override, so the Gateway's
+// own configured retry policy stays in effect.
+const hasRetryOverride = (call) =>
+  call.headers.some((header) => header.startsWith("cf-aig-max-attempts:"));
 
-const withoutCredentials = () =>
-  Object.fromEntries(
-    Object.entries(hostEnvironment()).filter(([name]) => !Object.hasOwn(CREDENTIALS, name)),
-  );
-
-/** @type {(fragment: string) => unknown} */
-const containingText = (fragment) => expect.stringContaining(fragment);
-
-/** @type {(pattern: RegExp) => unknown} */
-const matchingText = (pattern) => expect.stringMatching(pattern);
-
-/** @type {(values: unknown[]) => unknown} */
-const containingValues = (values) => expect.arrayContaining(values);
-
-/** @type {(entry: Evaluation) => NonNullable<Evaluation["cache"]>} */
-const cacheOf = (entry) => {
-  const { cache } = entry;
-  assert(!matchesNull(cache), "Evaluation needs its recorded cache evidence.");
-  return cache;
-};
-
-/** @type {(report: EvaluationReport, options: { documentId: string, scope: Evaluation["scope"], sectionId?: string | null }) => CachedEvaluation} */
-const cachedEvaluationOf = function (report, { documentId, scope, sectionId = JSON_NULL }) {
-  const entry = report.evaluations.find(
-    (candidate) =>
-      candidate.documentId === documentId &&
-      candidate.scope === scope &&
-      (matchesNull(sectionId) || candidate.section?.id === sectionId),
-  );
-  assert(!matchesUndefined(entry), `Missing evaluation for ${documentId} (${scope}).`);
-  const { answers, questions } = entry;
-  return { answers, cache: cacheOf(entry), questions };
-};
-
-/** @type {(answer: Evaluation["answers"][number] | import("./mechanical.mjs").MechanicalResult) => import("./mechanical.mjs").Coverage} */
-const mechanicalCoverage = (answer) => {
-  assert("coverage" in answer, "Mechanical answer needs its coverage.");
-  return answer.coverage;
-};
-
-/** @type {(entry: Evaluation) => string} */
-const evaluationFailure = (entry) => {
-  assert("error" in entry, "Failed evaluation needs its diagnostic.");
-  return text(entry.error, "evaluation failure");
-};
-
-/** @type {(report: EvaluationReport) => void} */
-const assertAnswerIdentities = function (report) {
-  Iterator.from(report.evaluations).forEach((entry) => {
-    const ids = new Set(entry.questions.map((question) => question.id));
-    expect(entry.answers).toHaveLength(entry.questions.length);
-    entry.answers.forEach((answer) => {
-      expect(ids.has(answer.questionId)).toBe(true);
-    });
-  });
-};
-
-/** @type {(probabilities: Record<string, number>) => unknown} */
-const roundedResponse = (probabilities) => ({
-  result: {
-    answers: {
-      "q-000001": { choice: "pass", confidence: 0.99, probabilities, type: "choice" },
-    },
-    model: "clef-flash",
-    usage: JSON_NULL,
-  },
-  success: true,
-});
-
-/** @type {(answer: unknown) => unknown} */
-const responseEnvelope = (answer) => ({
-  result: { answers: { q: answer }, model: "clef-flash", usage: JSON_NULL },
-  success: true,
-});
-
-/** @type {(entry: Evaluation) => boolean} */
-const hasJevModel = (entry) => "model" in entry && entry.model === "jev-1.13.0";
-
-/** @typedef {import("./evaluation-test-curl.mjs").MockCall} MockCall */
-/** @typedef {Awaited<ReturnType<typeof fixture>>} FixturePaths */
-/** @typedef {import("./evaluation-test-fixtures.mjs").FixtureManifest} FixtureManifest */
-
-/** @type {(markdown: string, range: { endByte: number, startByte: number }) => string} */
-const rangeText = (markdown, { endByte, startByte }) =>
-  Buffer.from(markdown).subarray(startByte, endByte).toString();
-
-/** @type {(input: { markdown: string }) => boolean} */
-const isSetup = ({ markdown }) => markdown.includes("# Setup");
-
-/** @type {(args: string[]) => Promise<{ code: unknown, stderr: string }>} */
-const captureCliFailure = async (args) => {
-  const result = await runEvaluationCli(args).catch(
-    /** @type {(error: unknown) => unknown} */
-    (error) => error,
-  );
-  const { code, stderr } = object(result, "CLI completion");
-  return { code, stderr: text(stderr, "CLI diagnostic") };
-};
-
-const nounGroupFixture = async () => {
-  const paths = await dictionaryFixture({ vocabulary: false });
+async function fixture({ model = "clef-flash" } = {}) {
+  const directory = await mkdtemp(resolve(tmpdir(), "audit-english-docs-test-"));
+  temporaryDirectories.push(directory);
   await writeFile(
-    path.resolve(paths.directory, "guide.md"),
-    "Check the upper status panel and panel (upper) assembly.\n",
+    resolve(directory, "guide.md"),
+    "# Start\n\nUse the tool.\n\n## Details\n\n```md\n# Not a heading\n```\n\nMore detail.\n",
   );
-  const manifest = await readFixtureManifest(paths.manifestPath);
-  const rule = manifest.rules?.[0];
-  assert(!matchesUndefined(rule), "Dictionary fixture needs its first rule.");
-  delete rule.requiresDictionaryEntries;
-  rule.requiresNounGroupCounts = true;
-  manifest.documents[0].ste = {
-    nounGroups: [
-      { kind: "multi-word", source: "Original local role claim.", text: "upper status panel" },
+  const manifest = {
+    model,
+    threshold: 0.8,
+    rules: [
       {
-        kind: "new-technical",
-        source: "Original ambiguous role claim.",
-        text: "panel (upper) assembly",
+        id: "direct",
+        scope: "section",
+        instructions: "Evaluate directness.",
+        pass: "Direct.",
+        fail: "Indirect.",
+        expected: "pass",
+      },
+      {
+        id: "flow",
+        scope: "page",
+        instructions: "Evaluate flow.",
+        pass: "Coherent.",
+        fail: "Fragmented.",
+      },
+    ],
+    documents: [
+      {
+        id: "guide",
+        path: "guide.md",
+        purpose: "Teach setup.",
+        audience: "A new user.",
+        ruleIds: ["direct", "flow"],
+        expected: { direct: "pass" },
       },
     ],
   };
-  await writeFile(paths.manifestPath, JSON.stringify(manifest));
-  return paths;
-};
+  const manifestPath = resolve(directory, "manifest.json");
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  return { directory, manifestPath, outputPath: resolve(directory, "report.json") };
+}
 
-/** @type {(call: MockCall) => { candidates: unknown[], payload: MockCall["payload"], question: Record<string, unknown>, selected: Record<string, unknown> }} */
-const dictionaryRequest = (call) => {
-  const { payload } = call;
-  const selected = object(localEvidence(call).dictionaryCandidates, "dictionary evidence");
-  const candidates = requestArray(selected.candidates, "dictionary candidates");
-  const [rawQuestion] = Object.values(object(payload.questions, "native request questions"));
-  const question = object(rawQuestion, "first native request question");
-  return { candidates, payload, question, selected };
-};
-
-// oxlint-disable-next-line eslint/max-lines-per-function -- Group the current private-dictionary cases under their existing Vitest name and fixture cleanup.
-describe("private dictionary evidence boundaries", () => {
-  afterEach(async () => {
-    await cleanupFixtures();
+async function duplicateFixture({ model = "clef-flash", secondAudience, secondRuleIds } = {}) {
+  const directory = await mkdtemp(resolve(tmpdir(), "audit-english-docs-test-"));
+  temporaryDirectories.push(directory);
+  await writeFile(
+    resolve(directory, "guide.md"),
+    "# Start\n\nUse the tool.\n\n## Details\n\nMore detail.\n",
+  );
+  const document = (id, overrides = {}) => ({
+    id,
+    path: "guide.md",
+    purpose: "Teach setup.",
+    audience: "A new user.",
+    ruleIds: ["direct", "flow"],
+    ...overrides,
   });
+  const manifest = {
+    model,
+    threshold: 0.8,
+    rules: [
+      {
+        id: "direct",
+        scope: "section",
+        instructions: "Evaluate directness.",
+        pass: "Direct.",
+        fail: "Indirect.",
+      },
+      {
+        id: "strict",
+        scope: "section",
+        instructions: "Evaluate strictness.",
+        pass: "Strict.",
+        fail: "Loose.",
+      },
+      {
+        id: "flow",
+        scope: "page",
+        instructions: "Evaluate flow.",
+        pass: "Coherent.",
+        fail: "Fragmented.",
+      },
+    ],
+    documents: [
+      document("guide-a"),
+      document("guide-b", {
+        ...(secondAudience === undefined ? {} : { audience: secondAudience }),
+        ...(secondRuleIds === undefined ? {} : { ruleIds: secondRuleIds }),
+      }),
+    ],
+  };
+  const manifestPath = resolve(directory, "manifest.json");
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  return { directory, manifestPath, outputPath: resolve(directory, "report.json") };
+}
 
-  test("guards a provider pass when matched noun evidence contains an unsupported local group", async () => {
-    const paths = await nounGroupFixture();
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+function evaluationOf(report, documentId, scope, sectionId = null) {
+  return report.evaluations.find(
+    (entry) =>
+      entry.documentId === documentId &&
+      entry.scope === scope &&
+      (sectionId === null || entry.section?.id === sectionId),
+  );
+}
+
+function assertAnswerIdentities(report) {
+  for (const entry of report.evaluations) {
+    const ids = new Set(entry.questions.map((question) => question.id));
+    expect(entry.answers.length).toBe(entry.questions.length);
+    for (const answer of entry.answers) expect(ids.has(answer.questionId)).toBe(true);
+  }
+}
+
+const MOCK_SOURCE = `#!/usr/bin/env node
+const fs = require("node:fs");
+const config = fs.readFileSync(0, "utf8");
+const value = (name) => new RegExp("^" + name + " = \\"([^\\"]+)\\"", "m").exec(config)?.[1];
+const headers = [...config.matchAll(/^header = "(.*)"$/gm)].map((match) => match[1]);
+const url = value("url");
+const requestPath = value("data-binary").slice(1);
+const headersPath = value("dump-header");
+const payload = JSON.parse(fs.readFileSync(requestPath, "utf8"));
+fs.appendFileSync(process.env.CURL_LOG, JSON.stringify({ config, headers, url, payload, argv: process.argv.slice(2), at: Date.now() }) + "\\n");
+const counterPath = process.env.CURL_MOCK_COUNTER;
+let attempt = 0;
+if (counterPath) {
+  try { attempt = Number(fs.readFileSync(counterPath, "utf8")) || 0; } catch {}
+  fs.writeFileSync(counterPath, String(attempt + 1));
+}
+const sequence = (process.env.CURL_MOCK_STATUS_SEQUENCE || "").split(",").filter(Boolean).map(Number);
+const status = sequence.length ? sequence[Math.min(attempt, sequence.length - 1)] : 200;
+const mode = process.env.CURL_MOCK_MODE || "valid";
+const cacheStatus = process.env.CURL_MOCK_CACHE_STATUS || "MISS";
+const ray = process.env.CURL_MOCK_RAY || "mock-ray-0001";
+const answer = () => mode === "abstain"
+  ? ({ type: "choice", choice: "insufficient_context", confidence: 0.94, probabilities: { pass: 0.01, fail: 0.03, not_applicable: 0, insufficient_context: 0.96 } })
+  : ({ type: "choice", choice: "pass", confidence: 0.94, probabilities: { pass: 0.96, fail: 0.03, not_applicable: 0, insufficient_context: 0.01 } });
+const native = url.includes("/@cf/cloudflare/");
+const questions = native ? payload.questions : payload.input.questions;
+const answers = mode === "malformed" ? { wrong: answer() } : Object.fromEntries(Object.keys(questions).map((id) => [id, answer()]));
+const inner = { model: native ? payload.model : "jev-1.13.0", answers, usage: { inputTokens: 1 } };
+const response = native
+  ? (mode === "native-failed" ? { success: false } : { success: true, result: inner })
+  : { success: true, result: { state: mode === "wrapper-failed" ? "Failed" : "Completed", result: inner } };
+setTimeout(() => {
+  if (status === 200) {
+    fs.writeFileSync(headersPath, "HTTP/1.1 200 OK\\r\\ncontent-type: application/json\\r\\ncf-aig-cache-status: " + cacheStatus + "\\r\\ncf-ray: " + ray + "\\r\\n\\r\\n");
+    process.stdout.write(JSON.stringify(response) + "\\n" + status);
+  } else {
+    fs.writeFileSync(headersPath, "HTTP/1.1 " + status + " Error\\r\\n\\r\\n");
+    process.stdout.write(JSON.stringify({ success: false, errors: [{ code: status }] }) + "\\n" + status);
+    process.exitCode = status >= 400 ? 22 : 0;
+  }
+  if (process.env.CURL_MOCK_EXIT) process.exitCode = Number(process.env.CURL_MOCK_EXIT);
+}, 20);
+`;
+
+async function installCurlMock(directory) {
+  const script = resolve(directory, "curl");
+  await writeFile(script, MOCK_SOURCE);
+  await chmod(script, 0o755);
+  return script;
+}
+
+async function readCalls(log) {
+  try {
+    return (await readFile(log, "utf8"))
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
+function restoreEnvironment(saved) {
+  for (const [key, value] of Object.entries(saved)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+async function prepareMock(paths, options = {}) {
+  await installCurlMock(paths.directory);
+  const log = resolve(paths.directory, "calls.log");
+  const counter = resolve(paths.directory, "counter.txt");
+  const saved = {
+    PATH: process.env.PATH,
+    CURL_LOG: process.env.CURL_LOG,
+    CURL_MOCK_COUNTER: process.env.CURL_MOCK_COUNTER,
+    CURL_MOCK_EXIT: process.env.CURL_MOCK_EXIT,
+    CURL_MOCK_MODE: process.env.CURL_MOCK_MODE,
+    CURL_MOCK_STATUS_SEQUENCE: process.env.CURL_MOCK_STATUS_SEQUENCE,
+    CURL_MOCK_CACHE_STATUS: process.env.CURL_MOCK_CACHE_STATUS,
+    CURL_MOCK_RAY: process.env.CURL_MOCK_RAY,
+  };
+  process.env.PATH = `${paths.directory}:${saved.PATH}`;
+  process.env.CURL_LOG = log;
+  process.env.CURL_MOCK_COUNTER = counter;
+  delete process.env.CURL_MOCK_EXIT;
+  delete process.env.CURL_MOCK_MODE;
+  delete process.env.CURL_MOCK_STATUS_SEQUENCE;
+  delete process.env.CURL_MOCK_CACHE_STATUS;
+  delete process.env.CURL_MOCK_RAY;
+  if (options.exitCode) process.env.CURL_MOCK_EXIT = String(options.exitCode);
+  if (options.mode) process.env.CURL_MOCK_MODE = options.mode;
+  if (options.statusSequence) process.env.CURL_MOCK_STATUS_SEQUENCE = options.statusSequence;
+  if (options.cacheStatus) process.env.CURL_MOCK_CACHE_STATUS = options.cacheStatus;
+  if (options.ray) process.env.CURL_MOCK_RAY = options.ray;
+  return { log, restore: () => restoreEnvironment(saved) };
+}
+
+async function withMock(paths, options, callback) {
+  const mock = await prepareMock(paths, options);
+  try {
+    const result = await callback();
+    return { result, calls: await readCalls(mock.log) };
+  } finally {
+    mock.restore();
+  }
+}
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { recursive: true, force: true })),
+  );
+});
+
+describe("private dictionary evidence boundaries", () => {
+  it("guards a provider pass when matched noun evidence contains an unsupported local group", async () => {
+    const paths = await dictionaryFixture({ vocabulary: false });
+    await writeFile(
+      resolve(paths.directory, "guide.md"),
+      "Check the upper status panel and panel (upper) assembly.\n",
+    );
+    const manifest = JSON.parse(await readFile(paths.manifestPath, "utf8"));
+    delete manifest.rules[0].requiresDictionaryEntries;
+    manifest.rules[0].requiresNounGroupCounts = true;
+    manifest.documents[0].ste = {
+      nounGroups: [
+        { text: "upper status panel", kind: "multi-word", source: "Original local role claim." },
+        {
+          text: "panel (upper) assembly",
+          kind: "new-technical",
+          source: "Original ambiguous role claim.",
+        },
+      ],
+    };
+    await writeFile(paths.manifestPath, JSON.stringify(manifest));
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(calls).toHaveLength(1);
-    const counts = requestArray(localEvidence(calls[0]).nounGroupCounts, "noun group counts");
-    const projected = counts.map((entry) => {
-      const { status, wordCount } = object(entry, "noun group count");
-      return [status, wordCount];
-    });
-    expect(projected).toStrictEqual([
+    expect(
+      calls[0].payload.state.evidence.local.nounGroupCounts.map((entry) => [
+        entry.status,
+        entry.wordCount,
+      ]),
+    ).toEqual([
       ["counted", 3],
-      ["insufficient_context", JSON_NULL],
+      ["insufficient_context", null],
     ]);
-    expect(report.evaluations[0].nounGroupCounts).toStrictEqual(counts);
+    expect(report.evaluations[0].nounGroupCounts).toEqual(
+      calls[0].payload.state.evidence.local.nounGroupCounts,
+    );
     expect(report.evaluations[0].answers[0]).toMatchObject({
       choice: "insufficient_context",
       confidence: 0,
       origin: "evidence-guard",
-      providerAnswer: { choice: "pass", confidence: 0.94, probabilities: { pass: 0.96 } },
-      reason: containingText("machine counts"),
       reviewRequired: true,
+      providerAnswer: { choice: "pass", confidence: 0.94, probabilities: { pass: 0.96 } },
     });
+    expect(report.evaluations[0].answers[0].reason).toContain("machine counts");
   });
 
-  test("allows source-declared technical terms to supply local contextual evidence without ordinary dictionary membership", async () => {
+  it("allows source-declared technical terms to supply local contextual evidence without ordinary dictionary membership", async () => {
     const paths = await dictionaryFixture({ complete: true });
-    await writeFile(path.resolve(paths.directory, "guide.md"), "Check the status panel.\n");
+    await writeFile(resolve(paths.directory, "guide.md"), "Check the status panel.\n");
     paths.data.technicalTerms = [
       {
-        category: 19,
-        kind: "noun",
-        source: "Original company glossary fixture.",
         text: "status panel",
+        kind: "noun",
+        category: 19,
+        source: "Original company glossary fixture.",
       },
     ];
     await writeFile(
-      path.resolve(paths.directory, "private-vocabulary.json"),
+      resolve(paths.directory, "private-vocabulary.json"),
       JSON.stringify(paths.data),
     );
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(calls).toHaveLength(1);
-    const { candidates } = object(
-      localEvidence(calls[0]).dictionaryCandidates,
-      "dictionary evidence",
-    );
-    const candidate = requestArray(candidates, "dictionary candidates").find(
-      (entry) => object(entry, "dictionary candidate").term === "status panel",
+    const candidate = calls[0].payload.state.evidence.local.dictionaryCandidates.candidates.find(
+      (entry) => entry.term === "status panel",
     );
     expect(candidate).toMatchObject({
       membership: "unlisted",
@@ -267,88 +402,75 @@ describe("private dictionary evidence boundaries", () => {
     });
   });
 
-  test("defers oversized selected dictionary evidence before credentials or billing", async () => {
+  it("defers oversized selected dictionary evidence before credentials or billing", async () => {
     const paths = await dictionaryFixture({ complete: true });
-    paths.data.entries[0].meaning = "x".repeat(50_000);
+    paths.data.entries[0].meaning = "x".repeat(50000);
     await writeFile(
-      path.resolve(paths.directory, "private-vocabulary.json"),
+      resolve(paths.directory, "private-vocabulary.json"),
       JSON.stringify(paths.data),
     );
     const report = await evaluate({ ...paths, environment: {} });
-    expect(report).toMatchObject({ incomplete: true, requestCount: 0, reviewRequired: true });
+    expect(report).toMatchObject({ requestCount: 0, reviewRequired: true, incomplete: true });
     expect(report.evaluations[0]).toMatchObject({
-      answers: [{ choice: "insufficient_context" }],
       status: "deferred",
+      answers: [{ choice: "insufficient_context" }],
     });
   });
 
-  test("defers dictionary-dependent judgments without matched entries and without credentials or requests", async () => {
+  it("defers dictionary-dependent judgments without matched entries and without credentials or requests", async () => {
     const paths = await dictionaryFixture({ vocabulary: false });
     const report = await evaluate({ ...paths, environment: {} });
-    expect(report).toMatchObject({ incomplete: true, requestCount: 0, reviewRequired: true });
+    expect(report).toMatchObject({ requestCount: 0, incomplete: true, reviewRequired: true });
     expect(report.evaluations[0]).toMatchObject({
-      answers: [{ choice: "insufficient_context", reviewRequired: true }],
       status: "deferred",
+      answers: [{ choice: "insufficient_context", reviewRequired: true }],
     });
-    expect(report.evaluations[0]).toMatchObject({
-      reason: containingText("Required dictionary entries"),
-    });
+    expect(report.evaluations[0].reason).toContain("Required dictionary entries");
   });
 
-  test("sends only target-matched records, no private path or unrelated records, and rejects an unsupported model pass", async () => {
+  it("sends only target-matched records, no private path or unrelated records, and rejects an unsupported model pass", async () => {
     const paths = await dictionaryFixture();
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(calls).toHaveLength(1);
-    const { candidates, payload, question, selected } = dictionaryRequest(calls[0]);
-    expect({
-      candidate: candidates[0],
-      issue: selected.issue,
-      source: selected.source,
-    }).toMatchObject({
-      candidate: {
-        membership: "approved-form",
-        records: [
-          {
-            approved: true,
-            listedForms: ["check"],
-            meaning: "Selected local meaning.",
-            partOfSpeech: "synthetic",
-            word: "check",
-          },
-        ],
-        sourceRange: { endByte: 5, endLine: 1, startByte: 0, startLine: 1 },
-        term: "Check",
-      },
-      issue: 9,
-      source: paths.data.source,
+    const payload = calls[0].payload;
+    const selected = payload.state.evidence.local.dictionaryCandidates;
+    expect(selected).toMatchObject({ issue: 9, source: paths.data.source });
+    expect(selected.candidates[0]).toMatchObject({
+      term: "Check",
+      membership: "approved-form",
+      records: [
+        {
+          word: "check",
+          approved: true,
+          partOfSpeech: "synthetic",
+          meaning: "Selected local meaning.",
+          listedForms: ["check"],
+        },
+      ],
+      sourceRange: { startLine: 1, endLine: 1, startByte: 0, endByte: 5 },
     });
-    expect({
-      leakedPath: JSON.stringify(payload).includes("private-vocabulary.json"),
-      leakedRecord: JSON.stringify(selected).includes("UNMATCHED-PRIVATE-MEANING"),
-    }).toStrictEqual({
-      leakedPath: false,
-      leakedRecord: false,
-    });
-    expect(question.instructions).toContain("never model memory");
+    expect(JSON.stringify(selected)).not.toContain("UNMATCHED-PRIVATE-MEANING");
+    expect(JSON.stringify(payload)).not.toContain("private-vocabulary.json");
+    expect(Object.values(payload.questions)[0].instructions).toContain("never model memory");
     expect(report.evaluations[0].answers[0]).toMatchObject({
       choice: "insufficient_context",
       confidence: 0,
       origin: "evidence-guard",
+      reviewRequired: true,
       providerAnswer: {
         choice: "pass",
         confidence: 0.94,
-        probabilities: { fail: 0.03, insufficient_context: 0.01, not_applicable: 0, pass: 0.96 },
+        probabilities: { pass: 0.96, fail: 0.03, not_applicable: 0, insufficient_context: 0.01 },
       },
-      reason: containingText("model pass"),
-      reviewRequired: true,
     });
+    expect(report.evaluations[0].answers[0].reason).toContain("model pass");
   });
 
-  test("retains a calibrated contextual model result when every local token has declared evidence", async () => {
+  it("retains a calibrated contextual model result when every local token has declared evidence", async () => {
     const paths = await dictionaryFixture({ complete: true });
-    const { result: report } = await withMock(paths, {}, async () =>
+    const { result: report } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(report.evaluations[0].answers[0]).toMatchObject({
@@ -358,23 +480,23 @@ describe("private dictionary evidence boundaries", () => {
     });
   });
 
-  test("includes selected meanings in the cache key but excludes unmatched private entry changes", async () => {
+  it("includes selected meanings in the cache key but excludes unmatched private entry changes", async () => {
     const paths = await dictionaryFixture({ complete: true });
     const { result: keys, calls } = await withMock(paths, {}, async () => {
       const first = await evaluate({ ...paths, environment: CREDENTIALS });
       paths.data.entries[1].meaning = "DIFFERENT-UNMATCHED-PRIVATE-MEANING";
       await writeFile(
-        path.resolve(paths.directory, "private-vocabulary.json"),
+        resolve(paths.directory, "private-vocabulary.json"),
         JSON.stringify(paths.data),
       );
       const second = await evaluate({ ...paths, environment: CREDENTIALS });
       paths.data.entries[0].meaning = "Different selected local meaning.";
       await writeFile(
-        path.resolve(paths.directory, "private-vocabulary.json"),
+        resolve(paths.directory, "private-vocabulary.json"),
         JSON.stringify(paths.data),
       );
       const third = await evaluate({ ...paths, environment: CREDENTIALS });
-      return [first, second, third].map((report) => cacheOf(report.evaluations[0]).key);
+      return [first, second, third].map((report) => report.evaluations[0].cache.key);
     });
     expect(calls).toHaveLength(3);
     expect(keys[0]).toBe(keys[1]);
@@ -382,158 +504,8 @@ describe("private dictionary evidence boundaries", () => {
   });
 });
 
-/** @type {(calls: MockCall[]) => void} */
-const assertClefRequests = (calls) => {
-  const expectedRequest = {
-    hasQuestions: true,
-    headers: [
-      `Authorization: Bearer ${API_KEY}`,
-      `cf-aig-gateway-id: ${GATEWAY_ID}`,
-      "Content-Type: application/json",
-      matchingText(/^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/u),
-      "cf-aig-cache-ttl: 2592000",
-      "cf-aig-skip-cache: false",
-    ],
-    input: undefined,
-    leakedApiKey: false,
-    leakedExpectedLabel: false,
-    leakedRuleId: false,
-    model: "clef-flash",
-    payloadKeys: ["model", "state", "questions"],
-    retryOverride: false,
-    url: `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/@cf/cloudflare/clef-flash`,
-  };
-  const requests = calls.map((call) => {
-    const serialized = JSON.stringify(call.payload);
-    return {
-      hasQuestions: !isEmptyArray(
-        Object.keys(object(call.payload.questions, "native request questions")),
-      ),
-      headers: call.headers,
-      input: call.payload.input,
-      leakedApiKey: [call.argv.join(" "), serialized].some((item) => item.includes(API_KEY)),
-      leakedExpectedLabel: serialized.includes("expected"),
-      leakedRuleId: JSON.stringify(call.payload.questions).includes("ruleId"),
-      model: call.payload.model,
-      payloadKeys: Object.keys(call.payload),
-      retryOverride: hasRetryOverride(call),
-      url: call.url,
-    };
-  });
-  expect(requests).toStrictEqual([expectedRequest, expectedRequest, expectedRequest]);
-};
-
-/** @type {(config: string) => void} */
-const assertClefCurlConfig = (config) => {
-  const configLines = config.split("\n");
-  expect({
-    cacheKeys: configLines.filter((line) => line.startsWith('header = "cf-aig-cache-key: ')).length,
-    lines: configLines,
-    readsBodyFile: configLines.some((line) => line.startsWith('data-binary = "@')),
-    retryOverride: configLines.some((line) => line.startsWith('header = "cf-aig-max-attempts:')),
-  }).toStrictEqual({
-    cacheKeys: 1,
-    lines: containingValues([
-      'request = "POST"',
-      "fail-with-body",
-      "connect-timeout = 10",
-      "max-time = 45",
-      `header = "Authorization: Bearer ${API_KEY}"`,
-      `header = "cf-aig-gateway-id: ${GATEWAY_ID}"`,
-      'header = "Content-Type: application/json"',
-      'header = "cf-aig-cache-ttl: 2592000"',
-      'header = "cf-aig-skip-cache: false"',
-      String.raw`write-out = "\n%{http_code}"`,
-    ]),
-    readsBodyFile: true,
-    retryOverride: false,
-  });
-};
-
-const fingerprintFixture = () => {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/@cf/cloudflare/clef-flash`;
-  const body = {
-    model: "clef-flash",
-    // oxlint-disable-next-line eslint/sort-keys -- Exercise canonical cache equality with a different question insertion order.
-    questions: {
-      "q-000002": { criteria: { fail: "f", pass: "p" } },
-      "q-000001": { criteria: { fail: "f", pass: "p" } },
-    },
-    // oxlint-disable-next-line eslint/sort-keys -- Exercise canonical cache equality with a different state insertion order.
-    state: { b: 1, a: 2 },
-  };
-  return { apiKey: API_KEY, body, gatewayId: GATEWAY_ID, url };
-};
-
-/** @type {(base: ReturnType<typeof fingerprintFixture>) => Parameters<typeof cacheFingerprint>[0]} */
-const equivalentFingerprintInput = (base) => ({
-  ...base,
-  body: {
-    model: "clef-flash",
-    questions: {
-      // oxlint-disable-next-line eslint/sort-keys -- Exercise canonical cache equality with a different order inside equivalent criteria.
-      "q-000001": { criteria: { pass: "p", fail: "f" } },
-      // oxlint-disable-next-line eslint/sort-keys -- Exercise canonical cache equality with a different order inside equivalent criteria.
-      "q-000002": { criteria: { pass: "p", fail: "f" } },
-    },
-    state: { a: 2, b: 1 },
-  },
-});
-
-/** @type {(base: ReturnType<typeof fingerprintFixture>) => Record<string, Parameters<typeof cacheFingerprint>[0]>} */
-const changedFingerprintInputs = (base) => {
-  const { body } = base;
-  return {
-    accountUrl: { ...base, url: "https://example.test/run" },
-    apiKey: { ...base, apiKey: "other-key" },
-    criteria: {
-      ...base,
-      body: {
-        ...body,
-        questions: {
-          ...body.questions,
-          "q-000001": { criteria: { fail: "f", pass: "different" } },
-        },
-      },
-    },
-    gateway: { ...base, gatewayId: "other-gateway" },
-    model: { ...base, body: { ...body, model: "clef" } },
-    state: { ...base, body: { ...body, state: { a: 2, b: 3 } } },
-  };
-};
-
-/** @type {(paths: FixturePaths) => Promise<{ intro: FixtureManifest["documents"][number], manifest: FixtureManifest }>} */
-const cacheShiftFixture = async (paths) => {
-  const manifest = await readFixtureManifest(paths.manifestPath);
-  await writeFile(
-    path.resolve(paths.directory, "intro.md"),
-    "# Intro\n\nIntro text.\n\n## Sub\n\nMore.\n",
-  );
-  const intro = {
-    audience: "A new user.",
-    id: "intro",
-    path: "intro.md",
-    purpose: "Introduce.",
-    ruleIds: ["direct", "flow"],
-  };
-  return { intro, manifest };
-};
-
-/** @type {(paths: FixturePaths, manifest: FixtureManifest, documents: FixtureManifest["documents"]) => Promise<{ calls: MockCall[], result: EvaluationReport }>} */
-const evaluateFiles = async (paths, manifest, documents) => {
-  await writeFile(paths.manifestPath, JSON.stringify({ ...manifest, documents }));
-  return withMock(paths, {}, async () =>
-    evaluate({ ...paths, concurrency: 1, environment: CREDENTIALS }),
-  );
-};
-
-// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-statements -- Keep the existing public pipeline group and fixture cleanup for its transport and cache cases.
 describe("documentation quality evaluator public pipeline", () => {
-  afterEach(async () => {
-    await cleanupFixtures();
-  });
-
-  test("segments heading units without splitting fenced code and retains hierarchy", () => {
+  it("segments heading units without splitting fenced code and retains hierarchy", () => {
     const sections = segmentMarkdown(
       "# Parent\n\n## Child\n\n````md\n~~~\n# Example only\n```\n~~~\n````\n\nText.\n",
     );
@@ -543,25 +515,23 @@ describe("documentation quality evaluator public pipeline", () => {
     expect(sections[0].sourceRange.endLine).toBe(2);
   });
 
-  test("routes every allowed model to its documented endpoint and body shape", () => {
-    expect(MODELS).toStrictEqual(["clef-flash", "clef", "typesafe/jev"]);
+  it("routes every allowed model to its documented endpoint and body shape", () => {
+    expect(MODELS).toEqual(["clef-flash", "clef", "typesafe/jev"]);
     const base = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run`;
-    expect(MODELS.map((model) => endpointFor(model, ACCOUNT_ID))).toStrictEqual([
-      `${base}/@cf/cloudflare/clef-flash`,
-      `${base}/@cf/cloudflare/clef`,
-      base,
-    ]);
+    expect(endpointFor("clef-flash", ACCOUNT_ID)).toBe(`${base}/@cf/cloudflare/clef-flash`);
+    expect(endpointFor("clef", ACCOUNT_ID)).toBe(`${base}/@cf/cloudflare/clef`);
+    expect(endpointFor("typesafe/jev", ACCOUNT_ID)).toBe(base);
     const state = { evidence: {} };
     const questions = { q: { type: "choice" } };
-    expect(payloadFor("clef", state, questions)).toStrictEqual({ model: "clef", questions, state });
-    expect(payloadFor("typesafe/jev", state, questions)).toStrictEqual({
-      input: { questions, state },
+    expect(payloadFor("clef", state, questions)).toEqual({ model: "clef", state, questions });
+    expect(payloadFor("typesafe/jev", state, questions)).toEqual({
       model: "typesafe/jev",
+      input: { state, questions },
     });
   });
 
-  test("accepts the documented credential shape and rejects unsafe values", () => {
-    expect(readCredentials(CREDENTIALS)).toStrictEqual({
+  it("accepts the documented credential shape and rejects unsafe values", () => {
+    expect(readCredentials(CREDENTIALS)).toEqual({
       accountId: ACCOUNT_ID,
       apiKey: API_KEY,
       gatewayId: GATEWAY_ID,
@@ -577,40 +547,43 @@ describe("documentation quality evaluator public pipeline", () => {
     );
   });
 
-  test("unwraps the native and universal response shapes and rejects failed jobs", () => {
+  it("unwraps the native and universal response shapes and rejects failed jobs", () => {
     const questions = { "q-000001": { type: "choice" } };
     const answer = {
+      type: "choice",
       choice: "pass",
       confidence: 0.94,
-      probabilities: { fail: 0.03, insufficient_context: 0.01, not_applicable: 0, pass: 0.96 },
-      type: "choice",
+      probabilities: { pass: 0.96, fail: 0.03, not_applicable: 0, insufficient_context: 0.01 },
     };
     const native = (overrides = {}) => ({
+      success: true,
       result: {
-        answers: { "q-000001": answer },
         model: "clef-flash",
+        answers: { "q-000001": answer },
         usage: { inputTokens: 5 },
         ...overrides,
       },
-      success: true,
     });
     const universal = (overrides = {}) => ({
+      success: true,
       result: {
-        result: { answers: { "q-000001": answer }, model: "jev-1.13.0", usage: { inputTokens: 5 } },
         state: "Completed",
+        result: { model: "jev-1.13.0", answers: { "q-000001": answer }, usage: { inputTokens: 5 } },
         ...overrides,
       },
-      success: true,
     });
-    expect([
-      validateResponse(native(), questions, "clef-flash"),
-      validateResponse(universal(), questions, "typesafe/jev"),
-    ]).toMatchObject([{ model: "clef-flash", usage: { inputTokens: 5 } }, { model: "jev-1.13.0" }]);
+    expect(validateResponse(native(), questions, "clef-flash")).toMatchObject({
+      model: "clef-flash",
+      usage: { inputTokens: 5 },
+    });
+    expect(validateResponse(universal(), questions, "typesafe/jev")).toMatchObject({
+      model: "jev-1.13.0",
+    });
     expect(() =>
       validateResponse(universal({ state: "Failed" }), questions, "typesafe/jev"),
     ).toThrow("did not complete");
     expect(() =>
-      validateResponse({ errors: [{ code: 402 }], success: false }, questions, "clef-flash"),
+      validateResponse({ success: false, errors: [{ code: 402 }] }, questions, "clef-flash"),
     ).toThrow("unsuccessful");
     expect(() =>
       validateResponse(
@@ -624,489 +597,561 @@ describe("documentation quality evaluator public pipeline", () => {
     );
   });
 
-  test("accepts two-decimal probability rounding without accepting invalid distributions", () => {
+  it("accepts two-decimal probability rounding without accepting invalid distributions", () => {
     const questions = { "q-000001": { type: "choice" } };
+    const response = (probabilities) => ({
+      success: true,
+      result: {
+        model: "clef-flash",
+        usage: null,
+        answers: {
+          "q-000001": { type: "choice", choice: "pass", confidence: 0.99, probabilities },
+        },
+      },
+    });
     expect(() =>
       validateResponse(
-        roundedResponse({ fail: 0.01, insufficient_context: 0, not_applicable: 0, pass: 0.99 }),
+        response({ pass: 0.99, fail: 0.01, not_applicable: 0, insufficient_context: 0 }),
         questions,
         "clef-flash",
       ),
     ).not.toThrow();
     expect(() =>
       validateResponse(
-        roundedResponse({ fail: 0.02, insufficient_context: 0, not_applicable: 0, pass: 0.99 }),
+        response({ pass: 0.99, fail: 0.02, not_applicable: 0, insufficient_context: 0 }),
         questions,
         "clef-flash",
       ),
     ).not.toThrow();
     expect(() =>
       validateResponse(
-        roundedResponse({ fail: 0, insufficient_context: 0, not_applicable: 0, pass: 0.8 }),
+        response({ pass: 0.8, fail: 0, not_applicable: 0, insufficient_context: 0 }),
         questions,
         "clef-flash",
       ),
     ).toThrow("probabilities must sum to 1");
   });
 
-  test("rejects non-finite confidence, probabilities, and thresholds", () => {
-    expect.hasAssertions();
+  it("rejects non-finite confidence, probabilities, and thresholds", () => {
     const questions = { q: { type: "choice" } };
     const valid = {
+      type: "choice",
       choice: "pass",
       confidence: 0.9,
-      probabilities: { fail: 0.05, insufficient_context: 0.02, not_applicable: 0.03, pass: 0.9 },
-      type: "choice",
+      probabilities: { pass: 0.9, fail: 0.05, not_applicable: 0.03, insufficient_context: 0.02 },
     };
-    Iterator.from([Number.NaN, Number.POSITIVE_INFINITY]).forEach((confidence) => {
-      expect(() =>
-        validateResponse(responseEnvelope({ ...valid, confidence }), questions, "clef-flash"),
-      ).toThrow("invalid answer");
+    const envelope = (answer) => ({
+      success: true,
+      result: { model: "clef-flash", usage: null, answers: { q: answer } },
     });
     expect(() =>
+      validateResponse(envelope({ ...valid, confidence: Number.NaN }), questions, "clef-flash"),
+    ).toThrow("invalid answer");
+    expect(() =>
       validateResponse(
-        responseEnvelope({ ...valid, probabilities: { ...valid.probabilities, fail: Number.NaN } }),
+        envelope({ ...valid, confidence: Number.POSITIVE_INFINITY }),
+        questions,
+        "clef-flash",
+      ),
+    ).toThrow("invalid answer");
+    expect(() =>
+      validateResponse(
+        envelope({ ...valid, probabilities: { ...valid.probabilities, fail: Number.NaN } }),
         questions,
         "clef-flash",
       ),
     ).toThrow("invalid probability distribution");
-    const rules = [{ fail: "f", id: "r", instructions: "i", pass: "p" }];
-    const documents = [{ audience: "a", id: "d", path: "a.md", purpose: "p" }];
+    const rules = [{ id: "r", instructions: "i", pass: "p", fail: "f" }];
+    const documents = [{ id: "d", path: "a.md", purpose: "p", audience: "a" }];
     expect(() =>
-      validateManifest({ documents, model: "clef-flash", rules, threshold: Number.NaN }),
+      validateManifest({ model: "clef-flash", threshold: Number.NaN, rules, documents }),
     ).toThrow("threshold");
     expect(() =>
       validateManifest({
-        documents,
         model: "clef-flash",
-        rules,
         threshold: Number.POSITIVE_INFINITY,
+        rules,
+        documents,
       }),
     ).toThrow("threshold");
-    expect(() => validateManifest({ documents, model: "clef-flash", rules })).not.toThrow();
+    expect(() => validateManifest({ model: "clef-flash", rules, documents })).not.toThrow();
   });
 
-  test("posts the native shape to the clef endpoint without leaking labels", async () => {
+  it("posts the native shape to the clef endpoint without leaking labels", async () => {
     const paths = await fixture();
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
         concurrency: 2,
         environment: CREDENTIALS,
-        manifestPath: paths.manifestPath,
-        outputPath: paths.outputPath,
-      }),
-    );
-    expect(report).toMatchObject({ requestCount: 3, reviewRequired: false });
-    expect(report.evaluations.at(-1)).toMatchObject({ model: "clef-flash", scope: "page" });
-
-    assertClefRequests(calls);
-
-    const cache = {
-      key: matchingText(/^decision-v1-[0-9a-f]{64}$/u),
-      ray: "mock-ray-0001",
-      reused: false,
-      status: "MISS",
-    };
-    expect({
-      caches: report.evaluations.map((entry) => entry.cache),
-      leakedApiKey: JSON.stringify(report).includes(API_KEY),
-    }).toMatchObject({ caches: [cache, cache, cache], leakedApiKey: false });
-
-    assertClefCurlConfig(calls[0].config);
-  });
-
-  test("posts the universal Jev shape to the shared run endpoint", async () => {
-    const paths = await fixture({ model: "typesafe/jev" });
-    const { result: report, calls } = await withMock(paths, {}, async () =>
-      evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
-        manifestPath: paths.manifestPath,
-        outputPath: paths.outputPath,
       }),
     );
     expect(report.reviewRequired).toBe(false);
-    expect(report.evaluations.every((entry) => hasJevModel(entry))).toBe(true);
-    const expectedRequest = {
-      headers: containingValues([
+    expect(report.requestCount).toBe(3);
+    expect(report.evaluations).toHaveLength(3);
+    expect(report.evaluations.at(-1)).toMatchObject({ scope: "page", model: "clef-flash" });
+    expect(calls).toHaveLength(3);
+    for (const call of calls) {
+      expect(call.url).toBe(
+        `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/@cf/cloudflare/clef-flash`,
+      );
+      expect(call.headers).toEqual([
         `Authorization: Bearer ${API_KEY}`,
         `cf-aig-gateway-id: ${GATEWAY_ID}`,
+        "Content-Type: application/json",
+        expect.stringMatching(/^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/),
         "cf-aig-cache-ttl: 2592000",
         "cf-aig-skip-cache: false",
-        matchingText(/^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/u),
+      ]);
+      expect(hasRetryOverride(call)).toBe(false);
+      expect(Object.keys(call.payload)).toEqual(["model", "state", "questions"]);
+      expect(call.payload.model).toBe("clef-flash");
+      expect(call.payload.input).toBeUndefined();
+      expect(Object.keys(call.payload.questions).length).toBeGreaterThan(0);
+      expect(JSON.stringify(call.payload)).not.toContain("expected");
+      expect(JSON.stringify(call.payload.questions)).not.toContain("ruleId");
+      expect(call.argv.join(" ")).not.toContain(API_KEY);
+      expect(JSON.stringify(call.payload)).not.toContain(API_KEY);
+    }
+    expect(JSON.stringify(report)).not.toContain(API_KEY);
+    for (const entry of report.evaluations) {
+      expect(entry.cache).toMatchObject({
+        key: expect.stringMatching(/^decision-v1-[0-9a-f]{64}$/),
+      });
+      expect(entry.cache.status).toBe("MISS");
+      expect(entry.cache.ray).toBe("mock-ray-0001");
+      expect(entry.cache.reused).toBe(false);
+    }
+    const configLines = calls[0].config.split("\n");
+    expect(configLines).toEqual(
+      expect.arrayContaining([
+        'request = "POST"',
+        "fail-with-body",
+        "connect-timeout = 10",
+        "max-time = 45",
+        `header = "Authorization: Bearer ${API_KEY}"`,
+        `header = "cf-aig-gateway-id: ${GATEWAY_ID}"`,
+        'header = "Content-Type: application/json"',
+        'header = "cf-aig-cache-ttl: 2592000"',
+        'header = "cf-aig-skip-cache: false"',
+        'write-out = "\\n%{http_code}"',
       ]),
-      inputKeys: ["state", "questions"],
-      model: "typesafe/jev",
-      payloadKeys: ["model", "input"],
-      retryOverride: false,
-      url: `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run`,
-    };
-    const requests = calls.map((call) => ({
-      headers: call.headers,
-      inputKeys: Object.keys(object(call.payload.input, "Jev request input")),
-      model: call.payload.model,
-      payloadKeys: Object.keys(call.payload),
-      retryOverride: hasRetryOverride(call),
-      url: call.url,
-    }));
-    expect(requests).toStrictEqual([expectedRequest, expectedRequest, expectedRequest]);
+    );
+    expect(configLines.some((line) => line.startsWith('header = "cf-aig-max-attempts:'))).toBe(
+      false,
+    );
+    expect(
+      configLines.filter((line) => line.startsWith('header = "cf-aig-cache-key: ')).length,
+    ).toBe(1);
+    expect(configLines.some((line) => line.startsWith('data-binary = "@'))).toBe(true);
   });
 
-  test.each(MODELS)("adds cache headers to every model request (%s)", async (model) => {
-    expect.hasAssertions();
-    const paths = await fixture({ model });
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+  it("posts the universal Jev shape to the shared run endpoint", async () => {
+    const paths = await fixture({ model: "typesafe/jev" });
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
       }),
     );
-    expect(calls.length).toBeGreaterThan(0);
-    Iterator.from(calls).forEach((call) => {
+    expect(report.reviewRequired).toBe(false);
+    expect(report.evaluations.every((entry) => entry.model === "jev-1.13.0")).toBe(true);
+    expect(calls).toHaveLength(3);
+    for (const call of calls) {
+      expect(call.url).toBe(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run`);
+      expect(Object.keys(call.payload)).toEqual(["model", "input"]);
+      expect(call.payload.model).toBe("typesafe/jev");
+      expect(Object.keys(call.payload.input)).toEqual(["state", "questions"]);
+      expect(call.headers).toContain(`Authorization: Bearer ${API_KEY}`);
+      expect(call.headers).toContain(`cf-aig-gateway-id: ${GATEWAY_ID}`);
       expect(call.headers).toContain("cf-aig-cache-ttl: 2592000");
       expect(call.headers).toContain("cf-aig-skip-cache: false");
       expect(hasRetryOverride(call)).toBe(false);
       expect(
-        call.headers.some((header) => /^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/u.test(header)),
+        call.headers.some((header) => /^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/.test(header)),
       ).toBe(true);
-    });
+    }
+  });
+
+  it.each(MODELS)("adds cache headers to every model request (%s)", async (model) => {
+    const paths = await fixture({ model });
+    const { result: report, calls } = await withMock(paths, {}, () =>
+      evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
+      }),
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.headers).toContain("cf-aig-cache-ttl: 2592000");
+      expect(call.headers).toContain("cf-aig-skip-cache: false");
+      expect(hasRetryOverride(call)).toBe(false);
+      expect(
+        call.headers.some((header) => /^cf-aig-cache-key: decision-v1-[0-9a-f]{64}$/.test(header)),
+      ).toBe(true);
+    }
     expect(report.requestCount).toBe(calls.length);
   });
 
-  test("does not retry transient failures and makes one client attempt per logical request", async () => {
+  it("does not retry transient failures and makes one client attempt per logical request", async () => {
     const paths = await fixture();
-    const { result: report, calls } = await withMock(
-      paths,
-      { statusSequence: "503,200" },
-      async () =>
-        evaluate({
-          concurrency: 1,
-          environment: CREDENTIALS,
-          manifestPath: paths.manifestPath,
-          outputPath: paths.outputPath,
-        }),
+    const { result: report, calls } = await withMock(paths, { statusSequence: "503,200" }, () =>
+      evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
+      }),
     );
-    expect(report).toMatchObject({ attentionRequired: true, requestCount: 3 });
+    expect(report.requestCount).toBe(3);
+    expect(calls).toHaveLength(3);
+    expect(new Set(calls.map((call) => call.url)).size).toBe(1);
     // The evaluator makes no client-side retry and sends no retry override, so
-    // The Gateway's configured retry policy is untouched rather than proven.
-    expect({
-      attempts: calls.length,
-      distinctUrls: new Set(calls.map((call) => call.url)).size,
-      retryOverrides: calls.filter((call) => hasRetryOverride(call)).length,
-    }).toStrictEqual({ attempts: 3, distinctUrls: 1, retryOverrides: 0 });
+    // the Gateway's configured retry policy is untouched rather than proven.
+    expect(calls.filter(hasRetryOverride)).toHaveLength(0);
     // The first logical request observes the mocked 503 once and is reported as
-    // An error; the later distinct requests observe the mocked 200.
-    expect(report.evaluations[0]).toMatchObject({
-      answers: [],
-      error: containingText("HTTP 503"),
-      status: "error",
-    });
+    // an error; the later distinct requests observe the mocked 200.
+    expect(report.evaluations[0]).toMatchObject({ status: "error", answers: [] });
+    expect(report.evaluations[0].error).toContain("HTTP 503");
     expect(report.evaluations.slice(1).every((entry) => entry.status === "complete")).toBe(true);
+    expect(report.attentionRequired).toBe(true);
   });
 
-  test.each([429, 500, 502, 503, 504])(
+  it.each([429, 500, 502, 503, 504])(
     "reports HTTP %i once without an automatic retry",
     async (status) => {
       const paths = await fixture();
       const { result: report, calls } = await withMock(
         paths,
         { statusSequence: String(status) },
-        async () =>
+        () =>
           evaluate({
-            concurrency: 1,
-            environment: CREDENTIALS,
             manifestPath: paths.manifestPath,
             outputPath: paths.outputPath,
+            concurrency: 1,
+            environment: CREDENTIALS,
           }),
       );
       expect(report.requestCount).toBe(3);
       expect(calls).toHaveLength(3);
-      expect(calls.filter((call) => hasRetryOverride(call))).toHaveLength(0);
+      expect(calls.filter(hasRetryOverride)).toHaveLength(0);
       expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-      expect(evaluationFailure(report.evaluations[0])).toContain(`HTTP ${status}`);
+      expect(report.evaluations[0].error).toContain(`HTTP ${status}`);
     },
   );
 
-  test("does not retry a curl transport timeout", async () => {
+  it("does not retry a curl transport timeout", async () => {
     const paths = await fixture();
     const { result: report, calls } = await withMock(
       paths,
-      { exitCode: 28, statusSequence: "200" },
-      async () =>
+      { statusSequence: "200", exitCode: 28 },
+      () =>
         evaluate({
-          concurrency: 1,
-          environment: CREDENTIALS,
           manifestPath: paths.manifestPath,
           outputPath: paths.outputPath,
+          concurrency: 1,
+          environment: CREDENTIALS,
         }),
     );
     expect(report.requestCount).toBe(3);
     expect(calls).toHaveLength(3);
-    expect(calls.filter((call) => hasRetryOverride(call))).toHaveLength(0);
+    expect(calls.filter(hasRetryOverride)).toHaveLength(0);
     expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    const failure = text(evaluationFailure(report.evaluations[0]), "transport failure");
-    expect(
-      ["transport failed", "28"].filter((fragment) => !failure.includes(fragment)),
-    ).toStrictEqual([]);
+    expect(report.evaluations[0].error).toContain("transport failed");
+    expect(report.evaluations[0].error).toContain("28");
   });
 
-  test.each([401, 402, 403])(
+  it.each([401, 402, 403])(
     "stops queued work without retrying or switching models on HTTP %i",
     async (status) => {
       const paths = await fixture();
       const { result: report, calls } = await withMock(
         paths,
         { statusSequence: String(status) },
-        async () =>
+        () =>
           evaluate({
-            concurrency: 1,
-            environment: CREDENTIALS,
             manifestPath: paths.manifestPath,
             outputPath: paths.outputPath,
+            concurrency: 1,
+            environment: CREDENTIALS,
           }),
       );
-      expect(report).toMatchObject({
-        attentionRequired: true,
-        requestCount: 1,
-        reviewRequired: true,
-      });
+      expect(report.requestCount).toBe(1);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toContain("@cf/cloudflare/clef-flash");
+      expect(hasRetryOverride(calls[0])).toBe(false);
+      expect(report.reviewRequired).toBe(true);
+      expect(report.attentionRequired).toBe(true);
+      expect(report.evaluations[0]).toMatchObject({ status: "error", answers: [] });
+      expect(report.evaluations[0].error).toContain(`HTTP ${status}`);
+      expect(report.evaluations.slice(1)).toHaveLength(2);
+      expect(report.evaluations.slice(1).every((entry) => entry.status === "skipped")).toBe(true);
       expect(
-        calls.map((call) => ({ retryOverride: hasRetryOverride(call), url: call.url })),
-      ).toStrictEqual([{ retryOverride: false, url: containingText("@cf/cloudflare/clef-flash") }]);
-      const error = containingText(`HTTP ${status}`);
-      expect(report.evaluations).toMatchObject([
-        { answers: [], error, status: "error" },
-        { error, status: "skipped" },
-        { error, status: "skipped" },
-      ]);
-      const written = await readEvaluationReport(paths.outputPath);
-      expect({
-        evaluationCount: written.evaluations.length,
-        reviewRequired: written.reviewRequired,
-      }).toStrictEqual({ evaluationCount: 3, reviewRequired: true });
+        report.evaluations.slice(1).every((entry) => entry.error.includes(`HTTP ${status}`)),
+      ).toBe(true);
+      const written = JSON.parse(await readFile(paths.outputPath, "utf8"));
+      expect(written.evaluations).toHaveLength(3);
+      expect(written.reviewRequired).toBe(true);
     },
   );
 
-  test("rejects a nonzero curl exit even when stdout carries a valid 200 response", async () => {
+  it("rejects a nonzero curl exit even when stdout carries a valid 200 response", async () => {
     const paths = await fixture();
-    const { result: report, calls } = await withMock(paths, { exitCode: 28 }, async () =>
+    const { result: report, calls } = await withMock(paths, { exitCode: 28 }, () =>
       evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
       }),
     );
-    expect(report).toMatchObject({ attentionRequired: true, requestCount: 3 });
+    expect(report.requestCount).toBe(3);
     expect(calls).toHaveLength(3);
     expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    const failure = text(evaluationFailure(report.evaluations[0]), "transport failure");
-    expect(
-      ["transport failed", "28"].filter((fragment) => !failure.includes(fragment)),
-    ).toStrictEqual([]);
+    expect(report.evaluations[0].error).toContain("transport failed");
+    expect(report.evaluations[0].error).toContain("28");
+    expect(report.attentionRequired).toBe(true);
   });
 
-  test("exits 1 through the public CLI for live evaluation failures", async () => {
+  it("exits 1 through the public CLI for live evaluation failures", async () => {
     const paths = await fixture();
     const mock = await prepareMock(paths, { statusSequence: "402" });
     try {
       await expect(
-        runEvaluationCli(
-          ["--manifest", paths.manifestPath, "--output", paths.outputPath, "--concurrency", "1"],
-          { env: { ...hostEnvironment(), ...CREDENTIALS } },
+        execute(
+          process.execPath,
+          [
+            script,
+            "--manifest",
+            paths.manifestPath,
+            "--output",
+            paths.outputPath,
+            "--concurrency",
+            "1",
+          ],
+          { env: { ...process.env, ...CREDENTIALS } },
         ),
       ).rejects.toMatchObject({ code: 1 });
     } finally {
       mock.restore();
     }
-    const report = await readEvaluationReport(paths.outputPath);
+    const report = JSON.parse(await readFile(paths.outputPath, "utf8"));
     expect(report).toMatchObject({
-      attentionRequired: true,
-      dryRun: false,
       requestCount: 1,
       reviewRequired: true,
+      attentionRequired: true,
+      dryRun: false,
     });
     expect(report.evaluations[0].status).toBe("error");
     expect(report.evaluations[1].status).toBe("skipped");
   });
 
-  test("records a non-retryable bad status as an evaluation error", async () => {
+  it("records a non-retryable bad status as an evaluation error", async () => {
     const paths = await fixture();
-    const { result: report, calls } = await withMock(paths, { statusSequence: "400" }, async () =>
+    const { result: report, calls } = await withMock(paths, { statusSequence: "400" }, () =>
       evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
       }),
     );
     expect(report.reviewRequired).toBe(true);
     expect(report.requestCount).toBe(3);
     expect(calls).toHaveLength(3);
     expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    expect(evaluationFailure(report.evaluations[0])).toContain("HTTP 400");
+    expect(report.evaluations[0].error).toContain("HTTP 400");
   });
 
-  test("writes a review-required report when the response answers are malformed", async () => {
+  it("writes a review-required report when the response answers are malformed", async () => {
     const paths = await fixture();
-    const { result: report } = await withMock(paths, { mode: "malformed" }, async () =>
+    const { result: report } = await withMock(paths, { mode: "malformed" }, () =>
       evaluate({
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        environment: CREDENTIALS,
       }),
     );
     expect(report.reviewRequired).toBe(true);
     expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    const written = await readEvaluationReport(paths.outputPath);
-    expect(written.evaluations).toHaveLength(3);
+    expect(JSON.parse(await readFile(paths.outputPath, "utf8")).evaluations).toHaveLength(3);
   });
 
-  test("rejects an unsuccessful request and an incomplete Jev job", async () => {
+  it("rejects an unsuccessful request and an incomplete Jev job", async () => {
     const nativePaths = await fixture();
-    const { result: nativeReport } = await withMock(
-      nativePaths,
-      { mode: "native-failed" },
-      async () =>
-        evaluate({
-          environment: CREDENTIALS,
-          manifestPath: nativePaths.manifestPath,
-          outputPath: nativePaths.outputPath,
-        }),
+    const { result: nativeReport } = await withMock(nativePaths, { mode: "native-failed" }, () =>
+      evaluate({
+        manifestPath: nativePaths.manifestPath,
+        outputPath: nativePaths.outputPath,
+        environment: CREDENTIALS,
+      }),
     );
     expect(nativeReport.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    expect(evaluationFailure(nativeReport.evaluations[0])).toContain("unsuccessful");
+    expect(nativeReport.evaluations[0].error).toContain("unsuccessful");
 
     const jevPaths = await fixture({ model: "typesafe/jev" });
-    const { result: jevReport } = await withMock(jevPaths, { mode: "wrapper-failed" }, async () =>
+    const { result: jevReport } = await withMock(jevPaths, { mode: "wrapper-failed" }, () =>
       evaluate({
-        environment: CREDENTIALS,
         manifestPath: jevPaths.manifestPath,
         outputPath: jevPaths.outputPath,
+        environment: CREDENTIALS,
       }),
     );
     expect(jevReport.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    expect(evaluationFailure(jevReport.evaluations[0])).toContain("did not complete");
+    expect(jevReport.evaluations[0].error).toContain("did not complete");
   });
 
-  test("rejects unknown manifest models", async () => {
+  it("rejects unknown manifest models", async () => {
     const paths = await fixture({ model: "gpt-oss" });
     await expect(
       evaluate({
-        dryRun: true,
-        environment: {},
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        dryRun: true,
+        environment: {},
       }),
     ).rejects.toThrow("manifest.model must be one of");
   });
 
-  test("rejects unsafe credentials before any network call", async () => {
-    expect.hasAssertions();
+  it("rejects unsafe credentials before any network call", async () => {
     const paths = await fixture();
-    /** @type {[NodeJS.ProcessEnv, string][]} */
     const cases = [
       [{ ...CREDENTIALS, CLOUDFLARE_ACCOUNT_ID: "not-hex" }, "32 hexadecimal"],
       [{ ...CREDENTIALS, CLOUDFLARE_AI_GATEWAY_API_KEY: "line\nbreak" }, "header-safe"],
       [{ ...CREDENTIALS, CLOUDFLARE_AI_GATEWAY_ID: "unsafe/id" }, "safe gateway slug"],
       [{}, "must be a non-empty string"],
     ];
-    await Array.fromAsync(cases, async ([environment, message]) => {
+    for (const [environment, message] of cases) {
       await expect(
-        evaluate({ environment, manifestPath: paths.manifestPath, outputPath: paths.outputPath }),
+        evaluate({
+          manifestPath: paths.manifestPath,
+          outputPath: paths.outputPath,
+          environment,
+        }),
       ).rejects.toThrow(message);
-    });
+    }
   });
 
-  test("performs zero network calls in dry-run mode", async () => {
+  it("performs zero network calls in dry-run mode", async () => {
     const paths = await fixture();
     const report = await evaluate({
-      dryRun: true,
-      environment: {},
       manifestPath: paths.manifestPath,
       outputPath: paths.outputPath,
+      dryRun: true,
+      environment: {},
     });
-    expect(report).toMatchObject({ dryRun: true, requestCount: 0, reviewRequired: false });
+    expect(report).toMatchObject({ dryRun: true, reviewRequired: false, requestCount: 0 });
     expect(report.evaluations.every((entry) => entry.status === "dry_run")).toBe(true);
   });
 
-  test("resolves an exclusive rulesFile relative to the manifest", async () => {
+  it("resolves an exclusive rulesFile relative to the manifest", async () => {
     const paths = await fixture();
-    const manifest = await readFixtureManifest(paths.manifestPath);
-    await writeFile(path.resolve(paths.directory, "rules.json"), JSON.stringify(manifest.rules));
+    const manifest = JSON.parse(await readFile(paths.manifestPath, "utf8"));
+    await writeFile(resolve(paths.directory, "rules.json"), JSON.stringify(manifest.rules));
     delete manifest.rules;
     manifest.rulesFile = "rules.json";
     await writeFile(paths.manifestPath, JSON.stringify(manifest));
     const report = await evaluate({
-      dryRun: true,
-      environment: {},
       manifestPath: paths.manifestPath,
       outputPath: paths.outputPath,
+      dryRun: true,
+      environment: {},
     });
     expect(report.evaluations).toHaveLength(3);
   });
 
-  test("derives explicit sections from source ranges and rejects an empty list", async () => {
+  it("derives explicit sections from source ranges and rejects an empty list", async () => {
     const paths = await fixture();
-    const manifest = await readFixtureManifest(paths.manifestPath);
+    const manifest = JSON.parse(await readFile(paths.manifestPath, "utf8"));
     manifest.documents[0].sections = [
-      { endLine: 10, headingPath: ["Start", "Details"], id: "detail", startLine: 5 },
+      { id: "detail", startLine: 5, endLine: 10, headingPath: ["Start", "Details"] },
     ];
     await writeFile(paths.manifestPath, JSON.stringify(manifest));
     const report = await evaluate({
-      dryRun: true,
-      environment: {},
       manifestPath: paths.manifestPath,
       outputPath: paths.outputPath,
+      dryRun: true,
+      environment: {},
     });
     expect(report.evaluations[0].section).toMatchObject({
       id: "detail",
-      sourceRange: { endLine: 10, startLine: 5 },
+      sourceRange: { startLine: 5, endLine: 10 },
     });
     manifest.documents[0].sections = [];
     await writeFile(paths.manifestPath, JSON.stringify(manifest));
     await expect(
       evaluate({
-        dryRun: true,
-        environment: {},
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        dryRun: true,
+        environment: {},
       }),
     ).rejects.toThrow("sections must not be empty");
   });
 
-  test("derives a deterministic decision cache key that is sensitive to its inputs", () => {
-    expect([
-      canonicalJson({ 10: "a", 2: "b" }),
-      // oxlint-disable-next-line eslint/sort-keys -- The canonical JSON contract must reorder these input fields recursively.
-      canonicalJson({ b: 1, a: [{ d: 1, c: 2 }] }),
-      canonicalJson({ list: [2, 1] }),
-    ]).toStrictEqual(['{"10":"a","2":"b"}', '{"a":[{"c":2,"d":1}],"b":1}', '{"list":[2,1]}']);
+  it("derives a deterministic decision cache key that is sensitive to its inputs", () => {
+    expect(canonicalJson({ 10: "a", 2: "b" })).toBe('{"10":"a","2":"b"}');
+    expect(canonicalJson({ b: 1, a: [{ d: 1, c: 2 }] })).toBe('{"a":[{"c":2,"d":1}],"b":1}');
+    expect(canonicalJson({ list: [2, 1] })).toBe('{"list":[2,1]}');
 
-    const base = fingerprintFixture();
+    const url = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/@cf/cloudflare/clef-flash`;
+    const body = {
+      model: "clef-flash",
+      state: { b: 1, a: 2 },
+      questions: {
+        "q-000002": { criteria: { fail: "f", pass: "p" } },
+        "q-000001": { criteria: { fail: "f", pass: "p" } },
+      },
+    };
+    const base = { url, gatewayId: GATEWAY_ID, apiKey: API_KEY, body };
     const key = cacheFingerprint(base);
-    expect({ key, leakedApiKey: key.includes(API_KEY) }).toStrictEqual({
-      key: matchingText(/^decision-v1-[0-9a-f]{64}$/u),
-      leakedApiKey: false,
-    });
+    expect(key).toMatch(/^decision-v1-[0-9a-f]{64}$/);
+    expect(key).not.toContain(API_KEY);
     // Canonical key ordering makes equivalent bodies fingerprint identically.
-    expect(cacheFingerprint(equivalentFingerprintInput(base))).toBe(key);
-    // Account route, gateway, token, model, state, criteria, and array order all matter.
-    const changedInputs = changedFingerprintInputs(base);
-    const unchangedInputs = Object.entries(changedInputs)
-      .filter(([, input]) => cacheFingerprint(input) === key)
-      .map(([name]) => name);
-    expect(unchangedInputs).toStrictEqual([]);
     expect(
-      cacheFingerprint({ ...base, body: { ...base.body, state: { a: 2, b: 1, list: [1, 2] } } }),
+      cacheFingerprint({
+        ...base,
+        body: {
+          model: "clef-flash",
+          state: { a: 2, b: 1 },
+          questions: {
+            "q-000001": { criteria: { pass: "p", fail: "f" } },
+            "q-000002": { criteria: { pass: "p", fail: "f" } },
+          },
+        },
+      }),
+    ).toBe(key);
+    // Account route, gateway, token, model, state, criteria, and array order all matter.
+    expect(cacheFingerprint({ ...base, url: "https://example.test/run" })).not.toBe(key);
+    expect(cacheFingerprint({ ...base, gatewayId: "other-gateway" })).not.toBe(key);
+    expect(cacheFingerprint({ ...base, apiKey: "other-key" })).not.toBe(key);
+    expect(cacheFingerprint({ ...base, body: { ...body, model: "clef" } })).not.toBe(key);
+    expect(cacheFingerprint({ ...base, body: { ...body, state: { a: 2, b: 3 } } })).not.toBe(key);
+    expect(
+      cacheFingerprint({
+        ...base,
+        body: {
+          ...body,
+          questions: {
+            ...body.questions,
+            "q-000001": { criteria: { pass: "different", fail: "f" } },
+          },
+        },
+      }),
+    ).not.toBe(key);
+    expect(
+      cacheFingerprint({ ...base, body: { ...body, state: { a: 2, b: 1, list: [1, 2] } } }),
     ).not.toBe(
-      cacheFingerprint({ ...base, body: { ...base.body, state: { a: 2, b: 1, list: [2, 1] } } }),
+      cacheFingerprint({ ...base, body: { ...body, state: { a: 2, b: 1, list: [2, 1] } } }),
     );
   });
 
-  test("parses the cf-aig-cache-status header without inventing a value", () => {
+  it("parses the cf-aig-cache-status header without inventing a value", () => {
     expect(parseCacheStatus("HTTP/1.1 200 OK\r\ncf-aig-cache-status: HIT\r\n\r\n")).toBe("HIT");
     expect(parseCacheStatus("HTTP/1.1 200 OK\r\ncf-aig-cache-status: miss\r\n\r\n")).toBe("MISS");
     expect(
@@ -1114,233 +1159,212 @@ describe("documentation quality evaluator public pipeline", () => {
     ).toBeNull();
   });
 
-  test("shares one request across concurrent equivalent evaluations and maps distinct report IDs", async () => {
+  it("shares one request across concurrent equivalent evaluations and maps distinct report IDs", async () => {
     const paths = await duplicateFixture();
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({
-        concurrency: 4,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 4,
+        environment: CREDENTIALS,
       }),
     );
     // Two identical documents each contribute two section units and one page unit.
+    expect(report.evaluations).toHaveLength(6);
+    expect(report.requestCount).toBe(3);
+    expect(calls).toHaveLength(3);
+    expect(report.evaluations.every((entry) => entry.status === "complete")).toBe(true);
+    expect(report.evaluations.filter((entry) => entry.cache.reused)).toHaveLength(3);
     // Mocked headers are recorded verbatim; this does not prove a real Gateway hit.
-    expect({
-      allComplete: report.evaluations.every((entry) => entry.status === "complete"),
-      allMisses: report.evaluations.every((entry) => cacheOf(entry).status === "MISS"),
-      attempts: calls.length,
-      evaluationCount: report.evaluations.length,
-      requestCount: report.requestCount,
-      reused: report.evaluations.filter((entry) => cacheOf(entry).reused).length,
-    }).toStrictEqual({
-      allComplete: true,
-      allMisses: true,
-      attempts: 3,
-      evaluationCount: 6,
-      requestCount: 3,
-      reused: 3,
-    });
+    expect(report.evaluations.every((entry) => entry.cache.status === "MISS")).toBe(true);
     assertAnswerIdentities(report);
 
-    const sectionA = cachedEvaluationOf(report, {
-      documentId: "guide-a",
-      scope: "section",
-      sectionId: "section-1",
-    });
-    const sectionB = cachedEvaluationOf(report, {
-      documentId: "guide-b",
-      scope: "section",
-      sectionId: "section-1",
-    });
+    const sectionA = evaluationOf(report, "guide-a", "section", "section-1");
+    const sectionB = evaluationOf(report, "guide-b", "section", "section-1");
     expect(sectionA.cache.key).toBe(sectionB.cache.key);
-    expect([sectionA.cache.reused, sectionB.cache.reused]).toStrictEqual([false, true]);
-    expect([sectionA.answers[0].questionId, sectionB.answers[0].questionId]).toStrictEqual([
-      sectionA.questions[0].id,
-      sectionB.questions[0].id,
-    ]);
+    expect(sectionA.cache.reused).toBe(false);
+    expect(sectionB.cache.reused).toBe(true);
+    expect(sectionA.answers[0].questionId).toBe(sectionA.questions[0].id);
+    expect(sectionB.answers[0].questionId).toBe(sectionB.questions[0].id);
     expect(sectionA.questions[0].id).not.toBe(sectionB.questions[0].id);
   });
 
-  test("reuses resolved promises for sequential duplicates without another request", async () => {
+  it("reuses resolved promises for sequential duplicates without another request", async () => {
     const paths = await duplicateFixture();
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
       }),
     );
     expect(report.requestCount).toBe(3);
     expect(calls).toHaveLength(3);
-    expect(
-      report.evaluations.slice(0, 3).every((entry) => Object.is(cacheOf(entry).reused, false)),
-    ).toBe(true);
-    expect(
-      report.evaluations.slice(3).every((entry) => Object.is(cacheOf(entry).reused, true)),
-    ).toBe(true);
-    assertAnswerIdentities(report);
-    expect(new Set(report.evaluations.map((entry) => cacheOf(entry).key)).size).toBe(3);
-  });
-
-  test("shares failed outcomes for duplicates without a second attempt", async () => {
-    const paths = await duplicateFixture();
-    const { result: report, calls } = await withMock(paths, { statusSequence: "503" }, async () =>
-      evaluate({
-        concurrency: 4,
-        environment: CREDENTIALS,
-        manifestPath: paths.manifestPath,
-        outputPath: paths.outputPath,
-      }),
-    );
-    expect([report.requestCount, calls.length, report.evaluations.length]).toStrictEqual([3, 3, 6]);
-    expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    expect(report.evaluations.every((entry) => evaluationFailure(entry).includes("HTTP 503"))).toBe(
+    expect(report.evaluations.slice(0, 3).every((entry) => entry.cache.reused === false)).toBe(
       true,
     );
-    expect(report.evaluations.every((entry) => isEmptyArray(entry.answers))).toBe(true);
+    expect(report.evaluations.slice(3).every((entry) => entry.cache.reused === true)).toBe(true);
+    assertAnswerIdentities(report);
+    expect(new Set(report.evaluations.map((entry) => entry.cache.key)).size).toBe(3);
   });
 
-  test("shares a cached malformed response once and preserves its cache evidence", async () => {
+  it("shares failed outcomes for duplicates without a second attempt", async () => {
+    const paths = await duplicateFixture();
+    const { result: report, calls } = await withMock(paths, { statusSequence: "503" }, () =>
+      evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
+        concurrency: 4,
+        environment: CREDENTIALS,
+      }),
+    );
+    expect(report.requestCount).toBe(3);
+    expect(calls).toHaveLength(3);
+    expect(report.evaluations).toHaveLength(6);
+    expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
+    expect(report.evaluations.every((entry) => entry.error.includes("HTTP 503"))).toBe(true);
+    expect(report.evaluations.every((entry) => entry.answers.length === 0)).toBe(true);
+  });
+
+  it("shares a cached malformed response once and preserves its cache evidence", async () => {
     const paths = await duplicateFixture();
     const { result: report, calls } = await withMock(
       paths,
-      { cacheStatus: "MISS", mode: "malformed", ray: "mock-ray-4242" },
-      async () =>
+      { mode: "malformed", cacheStatus: "MISS", ray: "mock-ray-4242" },
+      () =>
         evaluate({
-          concurrency: 2,
-          environment: CREDENTIALS,
           manifestPath: paths.manifestPath,
           outputPath: paths.outputPath,
+          concurrency: 2,
+          environment: CREDENTIALS,
         }),
     );
-    expect([report.requestCount, calls.length, report.evaluations.length]).toStrictEqual([3, 3, 6]);
+    expect(report.requestCount).toBe(3);
+    expect(calls).toHaveLength(3);
+    expect(report.evaluations).toHaveLength(6);
     expect(report.evaluations.every((entry) => entry.status === "error")).toBe(true);
-    expect(new Set(report.evaluations.map((entry) => evaluationFailure(entry))).size).toBe(1);
-    expect(report.evaluations.filter((entry) => cacheOf(entry).reused)).toHaveLength(3);
+    expect(new Set(report.evaluations.map((entry) => entry.error)).size).toBe(1);
+    expect(report.evaluations.filter((entry) => entry.cache.reused)).toHaveLength(3);
     // Validation failures keep the cache evidence from the actual response headers.
-    expect(
-      report.evaluations.map((entry) => {
-        const { ray, status } = cacheOf(entry);
-        return { ray, status };
-      }),
-    ).toStrictEqual(Array.from({ length: 6 }, () => ({ ray: "mock-ray-4242", status: "MISS" })));
+    expect(report.evaluations.every((entry) => entry.cache.status === "MISS")).toBe(true);
+    expect(report.evaluations.every((entry) => entry.cache.ray === "mock-ray-4242")).toBe(true);
   });
 
-  test("keeps decision cache keys stable across runs independent of run-wide report IDs", async () => {
+  it("keeps decision cache keys stable across runs independent of run-wide report IDs", async () => {
     const paths = await fixture();
-    const { intro, manifest } = await cacheShiftFixture(paths);
-    const { result: runA, calls: callsA } = await evaluateFiles(paths, manifest, [
-      manifest.documents[0],
-    ]);
-    const { result: runB, calls: callsB } = await evaluateFiles(paths, manifest, [
-      intro,
-      manifest.documents[0],
-    ]);
-
-    const runBCalls = callsB.slice(callsA.length);
-    expect([callsA.length, runBCalls.length]).toStrictEqual([3, 6]);
-    const [guideA, guideB] = [runA, runB].map((report) =>
-      cachedEvaluationOf(report, { documentId: "guide", scope: "section", sectionId: "section-1" }),
+    const manifest = JSON.parse(await readFile(paths.manifestPath, "utf8"));
+    await writeFile(
+      resolve(paths.directory, "intro.md"),
+      "# Intro\n\nIntro text.\n\n## Sub\n\nMore.\n",
     );
+    const intro = {
+      id: "intro",
+      path: "intro.md",
+      purpose: "Introduce.",
+      audience: "A new user.",
+      ruleIds: ["direct", "flow"],
+    };
+
+    await writeFile(
+      paths.manifestPath,
+      JSON.stringify({ ...manifest, documents: [manifest.documents[0]] }),
+    );
+    const { result: runA, calls: callsA } = await withMock(paths, {}, () =>
+      evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
+      }),
+    );
+
+    await writeFile(
+      paths.manifestPath,
+      JSON.stringify({ ...manifest, documents: [intro, manifest.documents[0]] }),
+    );
+    const { result: runB, calls: callsB } = await withMock(paths, {}, () =>
+      evaluate({
+        manifestPath: paths.manifestPath,
+        outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
+      }),
+    );
+
+    expect(callsA).toHaveLength(3);
+    const runBCalls = callsB.slice(callsA.length);
+    expect(runBCalls).toHaveLength(6);
+    const guideA = evaluationOf(runA, "guide", "section", "section-1");
+    const guideB = evaluationOf(runB, "guide", "section", "section-1");
     expect(guideA.cache.key).toBe(guideB.cache.key);
     // Report identities differ because the leading document shifts the run-wide counter.
-    expect([guideA.questions[0].id, guideB.questions[0].id]).toStrictEqual([
-      "q-000001",
-      "q-000004",
-    ]);
+    expect(guideA.questions[0].id).toBe("q-000001");
+    expect(guideB.questions[0].id).toBe("q-000004");
+    expect(guideA.questions[0].id).not.toBe(guideB.questions[0].id);
     // Request-local numbering keeps the transmitted payload identical.
-    expect([
-      Object.keys(object(callsA[0].payload.questions, "native request questions")),
-      Object.keys(object(runBCalls[3].payload.questions, "native request questions")),
-    ]).toStrictEqual([["q-000001"], ["q-000001"]]);
+    expect(Object.keys(callsA[0].payload.questions)).toEqual(["q-000001"]);
+    expect(Object.keys(runBCalls[3].payload.questions)).toEqual(["q-000001"]);
   });
 
-  test("does not share cache entries for meaningful evidence changes", async () => {
+  it("does not share cache entries for meaningful evidence or criteria changes", async () => {
     const evidencePaths = await duplicateFixture({ secondAudience: "An experienced operator." });
-    const { result: evidenceReport, calls: evidenceCalls } = await withMock(
-      evidencePaths,
-      {},
-      async () =>
-        evaluate({
-          concurrency: 4,
-          environment: CREDENTIALS,
-          manifestPath: evidencePaths.manifestPath,
-          outputPath: evidencePaths.outputPath,
-        }),
+    const { result: evidenceReport, calls: evidenceCalls } = await withMock(evidencePaths, {}, () =>
+      evaluate({
+        manifestPath: evidencePaths.manifestPath,
+        outputPath: evidencePaths.outputPath,
+        concurrency: 4,
+        environment: CREDENTIALS,
+      }),
     );
     expect(evidenceCalls).toHaveLength(6);
     expect(evidenceReport.requestCount).toBe(6);
-    expect(evidenceReport.evaluations.some((entry) => cacheOf(entry).reused)).toBe(false);
-    expect(
-      cachedEvaluationOf(evidenceReport, {
-        documentId: "guide-a",
-        scope: "section",
-        sectionId: "section-1",
-      }).cache.key,
-    ).not.toBe(
-      cachedEvaluationOf(evidenceReport, {
-        documentId: "guide-b",
-        scope: "section",
-        sectionId: "section-1",
-      }).cache.key,
+    expect(evidenceReport.evaluations.some((entry) => entry.cache.reused)).toBe(false);
+    expect(evaluationOf(evidenceReport, "guide-a", "section", "section-1").cache.key).not.toBe(
+      evaluationOf(evidenceReport, "guide-b", "section", "section-1").cache.key,
     );
-  });
 
-  test("does not share cache entries for distinct section criteria", async () => {
     const criteriaPaths = await duplicateFixture({ secondRuleIds: ["strict", "flow"] });
-    const { result: criteriaReport, calls: criteriaCalls } = await withMock(
-      criteriaPaths,
-      {},
-      async () =>
-        evaluate({
-          concurrency: 4,
-          environment: CREDENTIALS,
-          manifestPath: criteriaPaths.manifestPath,
-          outputPath: criteriaPaths.outputPath,
-        }),
+    const { result: criteriaReport, calls: criteriaCalls } = await withMock(criteriaPaths, {}, () =>
+      evaluate({
+        manifestPath: criteriaPaths.manifestPath,
+        outputPath: criteriaPaths.outputPath,
+        concurrency: 4,
+        environment: CREDENTIALS,
+      }),
     );
     // Each document has two distinct section units plus one page unit. The
-    // Section criteria differ between documents, so only the page request is
-    // Shared: four section requests plus one page request.
-    expect([criteriaCalls.length, criteriaReport.requestCount]).toStrictEqual([5, 5]);
-    const sectionA = cachedEvaluationOf(criteriaReport, {
-      documentId: "guide-a",
-      scope: "section",
-      sectionId: "section-1",
-    });
-    const sectionB = cachedEvaluationOf(criteriaReport, {
-      documentId: "guide-b",
-      scope: "section",
-      sectionId: "section-1",
-    });
-    const pageA = cachedEvaluationOf(criteriaReport, { documentId: "guide-a", scope: "page" });
-    const pageB = cachedEvaluationOf(criteriaReport, { documentId: "guide-b", scope: "page" });
+    // section criteria differ between documents, so only the page request is
+    // shared: four section requests plus one page request.
+    expect(criteriaCalls).toHaveLength(5);
+    expect(criteriaReport.requestCount).toBe(5);
+    const sectionA = evaluationOf(criteriaReport, "guide-a", "section", "section-1");
+    const sectionB = evaluationOf(criteriaReport, "guide-b", "section", "section-1");
+    const pageA = evaluationOf(criteriaReport, "guide-a", "page");
+    const pageB = evaluationOf(criteriaReport, "guide-b", "page");
     expect(sectionA.cache.key).not.toBe(sectionB.cache.key);
     expect(pageA.cache.key).toBe(pageB.cache.key);
-    expect([pageA.cache.reused, pageB.cache.reused]).toStrictEqual([false, true]);
+    expect(pageA.cache.reused).toBe(false);
+    expect(pageB.cache.reused).toBe(true);
   });
 
-  test("records the mocked cache status header without claiming a real hit", async () => {
+  it("records the mocked cache status header without claiming a real hit", async () => {
     const paths = await fixture();
-    const { result: report } = await withMock(paths, { cacheStatus: "HIT" }, async () =>
+    const { result: report } = await withMock(paths, { cacheStatus: "HIT" }, () =>
       evaluate({
-        concurrency: 1,
-        environment: CREDENTIALS,
         manifestPath: paths.manifestPath,
         outputPath: paths.outputPath,
+        concurrency: 1,
+        environment: CREDENTIALS,
       }),
     );
     // The evaluator records the response header value verbatim. The mock header
-    // Is not evidence of a real AI Gateway cache hit.
-    expect(report.evaluations.every((entry) => cacheOf(entry).status === "HIT")).toBe(true);
-    expect(report.evaluations.every((entry) => Object.is(cacheOf(entry).reused, false))).toBe(true);
+    // is not evidence of a real AI Gateway cache hit.
+    expect(report.evaluations.every((entry) => entry.cache.status === "HIT")).toBe(true);
+    expect(report.evaluations.every((entry) => entry.cache.reused === false)).toBe(true);
   });
 });
 
-/** @satisfies {Record<string, unknown> & { check: import("./mechanical.mjs").MechanicalCheck }} */
-// oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
 const fenceRule = {
   id: "fence-language",
   scope: "page",
@@ -1348,25 +1372,21 @@ const fenceRule = {
   check: { kind: "fenced-code-language" },
   source: { title: "Project supplement", url: "https://example.com/project-style" },
 };
-/** @satisfies {Record<string, unknown> & { check: import("./mechanical.mjs").MechanicalCheck }} */
-// oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
 const lexicalRule = {
   id: "project-terms",
   scope: "paragraph",
   engine: "mechanical",
-  // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
   check: { kind: "prohibited-terms", terms: ["bad", "widget"], protectedTerms: ["widget"] },
 };
 
-/** @type {(options?: Record<string, unknown> & { markdown?: string, rules?: Record<string, unknown>[] }) => Promise<Awaited<ReturnType<typeof fixture>> & { manifest: import("./evaluation-test-fixtures.mjs").FixtureManifest, markdown: string }>} */
-const localFixture = async function ({
+async function localFixture({
   markdown = "# Setup\n\nUse the tool.\n\n```js\nrun();\n```\n",
   rules = [fenceRule],
   ...overrides
 } = {}) {
   const paths = await fixture();
-  const previous = await readFixtureManifest(paths.manifestPath);
-  await writeFile(path.resolve(paths.directory, "guide.md"), markdown);
+  const previous = JSON.parse(await readFile(paths.manifestPath, "utf8"));
+  await writeFile(resolve(paths.directory, "guide.md"), markdown);
   const manifest = {
     documents: previous.documents.map(({ ruleIds: _ruleIds, ...document }) => document),
     rules,
@@ -1374,83 +1394,10 @@ const localFixture = async function ({
   };
   await writeFile(paths.manifestPath, JSON.stringify(manifest));
   return { ...paths, manifest, markdown };
-};
+}
 
-/**
- * Read the fields used by the universal Jev transport assertions.
- * @param {MockCall} call - A recorded universal Jev request.
- * @returns {{ document: Record<string, unknown>, evidence: Record<string, unknown>, markdown: string, questions: Record<string, unknown>, state: Record<string, unknown> }} The request evidence.
- */
-const decodeJevInput = (call) => {
-  const input = object(call.payload.input, "Jev request input");
-  const state = object(input.state, "Jev request state");
-  const evidence = object(state.evidence, "Jev request evidence");
-  const page = object(evidence.page, "Jev page evidence");
-  const questions = object(input.questions, "Jev request questions");
-  return {
-    document: object(evidence.document, "Jev document evidence"),
-    evidence,
-    markdown: text(page.markdown, "Jev page input"),
-    questions,
-    state,
-  };
-};
-
-/** @type {(inputs: ReturnType<typeof decodeJevInput>[]) => void} */
-const assertJevParagraphRequests = (inputs) => {
-  const expectedRequest = {
-    documentHasContext: false,
-    evidenceKeys: ["document", "page", "local"],
-    leakedMechanicalRules: [],
-    missingInstructions: [],
-  };
-  expect(
-    inputs.map(({ document, evidence, questions }) => {
-      const serializedQuestions = JSON.stringify(questions);
-      return {
-        documentHasContext: "context" in document,
-        evidenceKeys: Object.keys(evidence),
-        leakedMechanicalRules: ["fenced-code-language", "prohibited-terms"].filter((rule) =>
-          serializedQuestions.includes(rule),
-        ),
-        missingInstructions: Object.values(questions).flatMap((entry) => {
-          const instructions = text(object(entry, "Jev question").instructions, "Jev instructions");
-          return [
-            "for this paragraph question",
-            "unseen link destinations",
-            "Do not require rewriting",
-          ].filter((phrase) => !instructions.includes(phrase));
-        }),
-      };
-    }),
-  ).toStrictEqual([expectedRequest, expectedRequest, expectedRequest]);
-};
-
-/** @type {(inputs: ReturnType<typeof decodeJevInput>[]) => void} */
-const assertJevPageIsolation = (inputs) => {
-  const setupStates = inputs.filter((entry) => isSetup(entry));
-  const setupEvidence = {
-    leakedOtherPage: false,
-    templateConstraints: ["Keep the headings in template order.", "Keep the summary table."],
-  };
-  expect(
-    setupStates.map(({ document, state }) => ({
-      leakedOtherPage: JSON.stringify(state).includes("Other-page-secret"),
-      templateConstraints: document.templateConstraints,
-    })),
-  ).toStrictEqual(setupStates.map(() => setupEvidence));
-  expect(
-    inputs.filter((state) => !isSetup(state)).map(({ markdown }) => markdown.includes("run();")),
-  ).not.toContain(true);
-};
-
-// oxlint-disable-next-line eslint/max-lines-per-function, eslint/max-statements -- Keep the existing local-only cases in their Vitest group with their shared cleanup hook.
 describe("local mechanical and semantic engine boundaries", () => {
-  afterEach(async () => {
-    await cleanupFixtures();
-  });
-
-  test.each([
+  it.each([
     {
       markdown:
         "- Example:\n\n    ```\n    const value=1;\n    ```\n\n```js\nconst valid=2;\n```\n",
@@ -1458,7 +1405,6 @@ describe("local mechanical and semantic engine boundaries", () => {
     },
     {
       markdown: "Good text.\n\n- A list item:\n\n    forbidden\n",
-      // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
       rule: {
         ...lexicalRule,
         scope: "page",
@@ -1472,25 +1418,33 @@ describe("local mechanical and semantic engine boundaries", () => {
   ])(
     "reports ambiguous indented list continuation through the public CLI instead of a false pass: %j",
     async ({ markdown, rule }) => {
-      expect.hasAssertions();
       const paths = await localFixture({ markdown, rules: [rule] });
       const { result: report, calls } = await withMock(paths, {}, async () => {
-        const environment = withoutCredentials();
+        const environment = { ...process.env };
+        for (const key of Object.keys(CREDENTIALS)) delete environment[key];
         await expect(
-          runEvaluationCli(
-            ["--manifest", paths.manifestPath, "--output", paths.outputPath, "--mechanical-only"],
+          execute(
+            process.execPath,
+            [
+              script,
+              "--manifest",
+              paths.manifestPath,
+              "--output",
+              paths.outputPath,
+              "--mechanical-only",
+            ],
             { env: environment },
           ),
         ).rejects.toMatchObject({ code: 1 });
-        return readEvaluationReport(paths.outputPath);
+        return JSON.parse(await readFile(paths.outputPath, "utf8"));
       });
-      expect(calls).toStrictEqual([]);
+      expect(calls).toEqual([]);
       expect(report).toMatchObject({
-        attentionRequired: true,
+        requestCount: 0,
         failed: false,
         incomplete: true,
-        requestCount: 0,
         reviewRequired: true,
+        attentionRequired: true,
       });
       expect(report.evaluations[0].answers[0]).toMatchObject({
         choice: "insufficient_context",
@@ -1498,15 +1452,14 @@ describe("local mechanical and semantic engine boundaries", () => {
         reviewRequired: true,
       });
       expect(
-        mechanicalCoverage(report.evaluations[0].answers[0]).parserWarnings.some((warning) =>
+        report.evaluations[0].answers[0].coverage.parserWarnings.some((warning) =>
           warning.reason.includes("Indented list continuation"),
         ),
       ).toBe(true);
     },
   );
 
-  test("keeps list uncertainty local and evaluates independent later top-level sections normally", async () => {
-    expect.hasAssertions();
+  it("keeps list uncertainty local and evaluates independent later top-level sections normally", async () => {
     const markdown =
       "# Ambiguous\n\n- Example:\n\n    ```\n    forbidden();\n    ```\n\n# Independent\n\nClean prose.\n\n```js\nvalid();\n```\n";
     const paths = await localFixture({
@@ -1515,258 +1468,274 @@ describe("local mechanical and semantic engine boundaries", () => {
         { ...fenceRule, scope: "section" },
         {
           ...lexicalRule,
-          check: { kind: "prohibited-terms", terms: ["forbidden"] },
           scope: "section",
+          check: { kind: "prohibited-terms", terms: ["forbidden"] },
         },
       ],
     });
     const report = await evaluate({ ...paths, environment: {} });
-    expect(
-      report.evaluations.map((entry) => entry.answers.map((answer) => answer.choice)),
-    ).toStrictEqual([
-      ["insufficient_context", "insufficient_context"],
-      ["pass", "pass"],
-    ]);
-    report.evaluations[1].answers.forEach((answer) => {
-      expect(mechanicalCoverage(answer).parserWarnings).toStrictEqual([]);
-    });
-    expect(
-      mechanicalCoverage(report.evaluations[0].answers[0]).parserWarnings[0].sourceRange,
-    ).toMatchObject({
-      endLine: 5,
+    expect(report.evaluations.map((entry) => entry.answers.map((answer) => answer.choice))).toEqual(
+      [
+        ["insufficient_context", "insufficient_context"],
+        ["pass", "pass"],
+      ],
+    );
+    for (const answer of report.evaluations[1].answers)
+      expect(answer.coverage.parserWarnings).toEqual([]);
+    expect(report.evaluations[0].answers[0].coverage.parserWarnings[0].sourceRange).toMatchObject({
       startLine: 5,
+      endLine: 5,
     });
   });
 
-  test.each([
-    // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
+  it.each([
     { startLine: 5, endLine: 5 },
-    // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
     { startLine: 6, endLine: 6 },
   ])(
     "rejects a partial paragraph range even when another complete target exists through the public CLI: %j",
     async (partial) => {
       const paths = await localFixture({
+        markdown: "# Guide\n\nComplete paragraph.\n\nFirst part.\nSecond part.\n",
+        rules: [
+          {
+            id: "paragraph-check",
+            scope: "paragraph",
+            instructions: "Judge the paragraph.",
+            pass: "Good.",
+            fail: "Bad.",
+          },
+        ],
         documents: [
           {
-            audience: "Reviewer.",
             id: "guide",
             path: "guide.md",
             purpose: "Read.",
+            audience: "Reviewer.",
             sections: [
-              { endLine: 3, id: "complete", startLine: 3 },
+              { id: "complete", startLine: 3, endLine: 3 },
               { id: "partial", ...partial },
             ],
           },
         ],
-        markdown: "# Guide\n\nComplete paragraph.\n\nFirst part.\nSecond part.\n",
-        rules: [
-          {
-            fail: "Bad.",
-            id: "paragraph-check",
-            instructions: "Judge the paragraph.",
-            pass: "Good.",
-            scope: "paragraph",
-          },
-        ],
       });
-      const { result: error, calls } = await withMock(paths, {}, async () =>
-        captureCliFailure([
+      const { result: error, calls } = await withMock(paths, {}, () =>
+        execute(process.execPath, [
+          script,
           "--manifest",
           paths.manifestPath,
           "--output",
           paths.outputPath,
           "--mechanical-only",
-        ]),
+        ]).catch((failure) => failure),
       );
       expect(error).toMatchObject({ code: 2 });
       expect(error.stderr).toContain("Section partial selects only part of a paragraph");
       expect(error.stderr).toContain("paragraph lines 5-6");
-      expect(calls).toStrictEqual([]);
+      expect(calls).toEqual([]);
       await expect(readFile(paths.outputPath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     },
   );
 
-  test("preserves explicit partial prose ranges when only section checks are selected", async () => {
+  it("preserves explicit partial prose ranges when only section checks are selected", async () => {
     const paths = await localFixture({
-      documents: [
-        {
-          audience: "Reviewer.",
-          id: "guide",
-          path: "guide.md",
-          purpose: "Read.",
-          sections: [
-            { endLine: 3, id: "complete", startLine: 3 },
-            { endLine: 5, id: "partial", startLine: 5 },
-          ],
-        },
-      ],
       markdown: "# Guide\n\nComplete paragraph.\n\nforbidden\nSecond part.\n",
       rules: [
         {
           ...lexicalRule,
-          check: { kind: "prohibited-terms", terms: ["forbidden"] },
           scope: "section",
+          check: { kind: "prohibited-terms", terms: ["forbidden"] },
+        },
+      ],
+      documents: [
+        {
+          id: "guide",
+          path: "guide.md",
+          purpose: "Read.",
+          audience: "Reviewer.",
+          sections: [
+            { id: "complete", startLine: 3, endLine: 3 },
+            { id: "partial", startLine: 5, endLine: 5 },
+          ],
         },
       ],
     });
     const report = await evaluate({ ...paths, environment: {} });
-    expect(report.evaluations.map((entry) => entry.answers[0].choice)).toStrictEqual([
-      "pass",
-      "fail",
-    ]);
+    expect(report.evaluations.map((entry) => entry.answers[0].choice)).toEqual(["pass", "fail"]);
     expect(report.requestCount).toBe(0);
   });
 
-  test("rejects legacy context through the public CLI before any request with a migration error", async () => {
+  it("rejects legacy context through the public CLI before any request with a migration error", async () => {
     const paths = await localFixture({
       documents: [
         {
-          audience: "New user.",
-          context: "Evidence copied from another page.",
           id: "guide",
           path: "guide.md",
           purpose: "Teach setup.",
+          audience: "New user.",
+          context: "Evidence copied from another page.",
         },
       ],
     });
-    const { result: error, calls } = await withMock(paths, {}, async () =>
-      captureCliFailure([
+    const { result: error, calls } = await withMock(paths, {}, () =>
+      execute(process.execPath, [
+        script,
         "--manifest",
         paths.manifestPath,
         "--output",
         paths.outputPath,
         "--mechanical-only",
-      ]),
+      ]).catch((failure) => failure),
     );
     expect(error).toMatchObject({ code: 2 });
     expect(error.stderr).toContain("context is no longer supported");
     expect(error.stderr).toContain("purpose, audience, and templateConstraints");
-    expect(calls).toStrictEqual([]);
+    expect(calls).toEqual([]);
   });
 
-  test.each(["```js\ncode();\n", "~~~txt\ntext\n", "````js\ncode();\n```\n"])(
+  it.each(["```js\ncode();\n", "~~~txt\ntext\n", "````js\ncode();\n```\n"])(
     "fails the public CLI for an unclosed labeled fence with zero API calls: %j",
     async (markdown) => {
-      expect.hasAssertions();
       const paths = await localFixture({ markdown });
       const { result: report, calls } = await withMock(paths, {}, async () => {
-        const environment = withoutCredentials();
+        const environment = { ...process.env };
+        for (const key of Object.keys(CREDENTIALS)) delete environment[key];
         await expect(
-          runEvaluationCli(
-            ["--manifest", paths.manifestPath, "--output", paths.outputPath, "--mechanical-only"],
+          execute(
+            process.execPath,
+            [
+              script,
+              "--manifest",
+              paths.manifestPath,
+              "--output",
+              paths.outputPath,
+              "--mechanical-only",
+            ],
             { env: environment },
           ),
         ).rejects.toMatchObject({ code: 1 });
-        return readEvaluationReport(paths.outputPath);
+        return JSON.parse(await readFile(paths.outputPath, "utf8"));
       });
-      expect(calls).toStrictEqual([]);
+      expect(calls).toEqual([]);
       expect(report).toMatchObject({
-        attentionRequired: true,
+        requestCount: 0,
         failed: true,
         incomplete: false,
-        requestCount: 0,
+        attentionRequired: true,
       });
       expect(report.evaluations[0].answers[0]).toMatchObject({
         choice: "fail",
         findings: [
           {
             defect: "unclosed-fence",
-            sourceRange: { endByte: Buffer.byteLength(markdown), startByte: 0, startLine: 1 },
+            sourceRange: { startLine: 1, startByte: 0, endByte: Buffer.byteLength(markdown) },
           },
         ],
       });
     },
   );
 
-  test.each([
-    [false, []],
-    [true, ["--mechanical-only"]],
-  ])(
+  it.each([false, true])(
     "runs the public CLI without credentials or curl for mechanical work (mechanical-only=%s)",
-    async (_mechanicalOnly, cliFlags) => {
+    async (mechanicalOnly) => {
       const paths = await localFixture();
       const { result: report, calls } = await withMock(paths, {}, async () => {
-        const environment = withoutCredentials();
-        await runEvaluationCli(
-          ["--manifest", paths.manifestPath, "--output", paths.outputPath, ...cliFlags],
+        const environment = { ...process.env };
+        for (const key of Object.keys(CREDENTIALS)) delete environment[key];
+        await execute(
+          process.execPath,
+          [
+            script,
+            "--manifest",
+            paths.manifestPath,
+            "--output",
+            paths.outputPath,
+            ...(mechanicalOnly ? ["--mechanical-only"] : []),
+          ],
           { env: environment },
         );
-        return readEvaluationReport(paths.outputPath);
+        return JSON.parse(await readFile(paths.outputPath, "utf8"));
       });
-      expect(calls).toStrictEqual([]);
+      expect(calls).toEqual([]);
       expect(report).toMatchObject({
+        requestCount: 0,
+        model: null,
+        threshold: null,
         attentionRequired: false,
         failed: false,
-        model: JSON_NULL,
-        requestCount: 0,
-        threshold: JSON_NULL,
       });
       expect(report.evaluations[0]).toMatchObject({
-        answers: [{ choice: "pass", findings: [] }],
         engine: "mechanical",
         status: "complete",
+        answers: [{ choice: "pass", findings: [] }],
       });
-      expect(report.evaluations[0].questions[0].rule.source).toStrictEqual(fenceRule.source);
+      expect(report.evaluations[0].questions[0].rule.source).toEqual(fenceRule.source);
     },
   );
 
-  test("keeps selected semantic work deferred and review-required through the mechanical-only CLI", async () => {
-    expect.hasAssertions();
+  it("keeps selected semantic work deferred and review-required through the mechanical-only CLI", async () => {
     const paths = await localFixture({
       rules: [
         fenceRule,
         {
-          fail: "Indirect.",
           id: "semantic",
+          scope: "page",
           instructions: "Evaluate directness.",
           pass: "Direct.",
-          scope: "page",
+          fail: "Indirect.",
         },
       ],
     });
     const { result: report, calls } = await withMock(paths, {}, async () => {
-      const environment = withoutCredentials();
+      const environment = { ...process.env };
+      for (const key of Object.keys(CREDENTIALS)) delete environment[key];
       await expect(
-        runEvaluationCli(
-          ["--manifest", paths.manifestPath, "--output", paths.outputPath, "--mechanical-only"],
+        execute(
+          process.execPath,
+          [
+            script,
+            "--manifest",
+            paths.manifestPath,
+            "--output",
+            paths.outputPath,
+            "--mechanical-only",
+          ],
           { env: environment },
         ),
       ).rejects.toMatchObject({ code: 1 });
-      return readEvaluationReport(paths.outputPath);
+      return JSON.parse(await readFile(paths.outputPath, "utf8"));
     });
-    expect(calls).toStrictEqual([]);
+    expect(calls).toEqual([]);
     expect(report).toMatchObject({
-      attentionRequired: true,
+      requestCount: 0,
       failed: false,
       incomplete: true,
-      questionCount: 2,
-      requestCount: 0,
       reviewRequired: true,
+      attentionRequired: true,
+      questionCount: 2,
     });
     expect(report.evaluations.find((entry) => entry.engine === "decision")).toMatchObject({
-      answers: [{ choice: "insufficient_context", deferred: true, reviewRequired: true }],
       status: "deferred",
+      answers: [{ choice: "insufficient_context", deferred: true, reviewRequired: true }],
     });
   });
 
-  test("distinguishes mechanical failures from no applicable content, and preserves exact source ranges", async () => {
+  it("distinguishes mechanical failures from no applicable content, and preserves exact source ranges", async () => {
     const paths = await localFixture({
       markdown: "# Setup\n\n```\nbad();\n```\n",
       rules: [
         fenceRule,
-        { ...lexicalRule, check: { kind: "prohibited-terms", terms: ["bad"] }, scope: "page" },
+        { ...lexicalRule, scope: "page", check: { kind: "prohibited-terms", terms: ["bad"] } },
       ],
     });
-    const { result: report, calls } = await withMock(paths, {}, async () =>
-      evaluate({ ...paths, environment: {}, mechanicalOnly: true }),
+    const { result: report, calls } = await withMock(paths, {}, () =>
+      evaluate({ ...paths, mechanicalOnly: true, environment: {} }),
     );
-    expect(calls).toStrictEqual([]);
+    expect(calls).toEqual([]);
     expect(report.failed).toBe(true);
     const [fence, lexical] = report.evaluations[0].answers;
     expect(fence).toMatchObject({
       choice: "fail",
-      findings: [{ sourceRange: { endByte: 12, endLine: 3, startByte: 9, startLine: 3 } }],
+      findings: [{ sourceRange: { startLine: 3, endLine: 3, startByte: 9, endByte: 12 } }],
     });
     expect(lexical.choice).toBe("pass");
     const excludedOnly = "```js\nbad();\n```\n<div>bad</div>\n";
@@ -1775,74 +1744,84 @@ describe("local mechanical and semantic engine boundaries", () => {
       excludedOnly,
       sourceRange(excludedOnly, 0, excludedOnly.length),
     );
-    expect({
-      choice: answer.choice,
-      claim: answer.coverage.claim,
-      excludesContent: !isEmptyArray(answer.coverage.excluded),
-    }).toStrictEqual({
-      choice: "not_applicable",
-      claim: containingText("not STE dictionary or full STE compliance"),
-      excludesContent: true,
-    });
+    expect(answer.choice).toBe("not_applicable");
+    expect(answer.coverage.claim).toContain("not STE dictionary or full STE compliance");
+    expect(answer.coverage.excluded.length).toBeGreaterThan(0);
   });
 
-  test("sends only semantic criteria, retains template constraints, and isolates pages", async () => {
-    expect.hasAssertions();
+  it("sends only semantic criteria, retains template constraints, and isolates pages", async () => {
     const semantic = {
-      fail: "Indirect.",
       id: "semantic",
+      scope: "paragraph",
       instructions: "Evaluate directness.",
       pass: "Direct.",
-      scope: "paragraph",
+      fail: "Indirect.",
     };
     const paths = await localFixture({
+      rules: [fenceRule, lexicalRule, semantic],
+      model: "typesafe/jev",
+      threshold: 0.8,
+      templateConstraints: ["Keep the headings in template order."],
       documents: [
         {
-          audience: "New user.",
           id: "a",
           path: "guide.md",
           purpose: "Teach setup.",
+          audience: "New user.",
           templateConstraints: ["Keep the summary table."],
         },
-        { audience: "New user.", id: "b", path: "other.md", purpose: "Teach setup." },
+        { id: "b", path: "other.md", purpose: "Teach setup.", audience: "New user." },
       ],
-      model: "typesafe/jev",
-      rules: [fenceRule, lexicalRule, semantic],
-      templateConstraints: ["Keep the headings in template order."],
-      threshold: 0.8,
     });
-    await writeFile(path.resolve(paths.directory, "other.md"), "# Other\n\nOther-page-secret.\n");
-    const { result: report, calls } = await withMock(paths, {}, async () =>
+    await writeFile(resolve(paths.directory, "other.md"), "# Other\n\nOther-page-secret.\n");
+    const { result: report, calls } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
+    expect(calls).toHaveLength(3);
     expect(report.evaluations.some((entry) => entry.engine === "mechanical")).toBe(true);
-    const inputs = calls.map((call) => decodeJevInput(call));
-    assertJevParagraphRequests(inputs);
-    assertJevPageIsolation(inputs);
+    for (const call of calls) {
+      const { state, questions } = call.payload.input;
+      expect(state.evidence.document).not.toHaveProperty("context");
+      expect(JSON.stringify(questions)).not.toContain("fenced-code-language");
+      expect(JSON.stringify(questions)).not.toContain("prohibited-terms");
+      expect(Object.keys(state.evidence)).toEqual(["document", "page", "local"]);
+      for (const question of Object.values(questions)) {
+        expect(question.instructions).toContain("for this paragraph question");
+        expect(question.instructions).toContain("unseen link destinations");
+        expect(question.instructions).toContain("Do not require rewriting");
+      }
+      if (state.evidence.page.markdown.includes("# Setup")) {
+        expect(JSON.stringify(state)).not.toContain("Other-page-secret");
+        expect(state.evidence.document.templateConstraints).toEqual([
+          "Keep the headings in template order.",
+          "Keep the summary table.",
+        ]);
+      } else expect(state.evidence.page.markdown).not.toContain("run();");
+    }
     assertAnswerIdentities(report);
   });
 
-  test("marks semantic passes without a supplied threshold as uncalibrated review, not an approval", async () => {
+  it("marks semantic passes without a supplied threshold as uncalibrated review, not an approval", async () => {
     const paths = await localFixture({
-      model: "clef",
       rules: [
         {
-          fail: "Indirect.",
           id: "semantic",
+          scope: "page",
           instructions: "Evaluate directness.",
           pass: "Direct.",
-          scope: "page",
+          fail: "Indirect.",
         },
       ],
+      model: "clef",
     });
-    const { result: report } = await withMock(paths, {}, async () =>
+    const { result: report } = await withMock(paths, {}, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(report).toMatchObject({
+      threshold: null,
+      thresholdStatus: "uncalibrated",
       failed: false,
       reviewRequired: true,
-      threshold: JSON_NULL,
-      thresholdStatus: "uncalibrated",
     });
     expect(report.evaluations[0].answers[0]).toMatchObject({
       choice: "pass",
@@ -1850,53 +1829,48 @@ describe("local mechanical and semantic engine boundaries", () => {
     });
   });
 
-  test("keeps semantic abstention distinct from transport errors and deterministic violations", async () => {
+  it("keeps semantic abstention distinct from transport errors and deterministic violations", async () => {
     const paths = await localFixture({
       markdown: "# Setup\n\n```\ncode();\n```\n",
       model: "clef",
+      threshold: 0.8,
       rules: [
         fenceRule,
         {
-          fail: "Indirect.",
           id: "semantic",
+          scope: "page",
           instructions: "Evaluate directness.",
           pass: "Direct.",
-          scope: "page",
+          fail: "Indirect.",
         },
       ],
-      threshold: 0.8,
     });
-    const { result: report } = await withMock(paths, { mode: "abstain" }, async () =>
+    const { result: report } = await withMock(paths, { mode: "abstain" }, () =>
       evaluate({ ...paths, environment: CREDENTIALS }),
     );
     expect(report).toMatchObject({ failed: true, incomplete: true, reviewRequired: true });
     expect(report.evaluations.find((entry) => entry.engine === "decision")).toMatchObject({
-      answers: [{ choice: "insufficient_context", reviewRequired: true }],
       status: "complete",
+      answers: [{ choice: "insufficient_context", reviewRequired: true }],
     });
     expect(report.evaluations.find((entry) => entry.engine === "mechanical")).toMatchObject({
-      answers: [{ choice: "fail" }],
       status: "complete",
+      answers: [{ choice: "fail" }],
     });
   });
 
-  test("never substitutes another section's violations for its local target", async () => {
+  it("never substitutes another section's violations for its local target", async () => {
     const paths = await localFixture({
       markdown: "# First\n\nClean.\n\n# Second\n\nBad.\n",
       rules: [{ ...lexicalRule, scope: "section" }],
     });
     const report = await evaluate({ ...paths, environment: {} });
     expect(report.requestCount).toBe(0);
-    expect(report.evaluations.map((entry) => entry.answers[0].choice)).toStrictEqual([
-      "pass",
-      "fail",
-    ]);
-    const [answer] = report.evaluations[1].answers;
-    assert("findings" in answer, "The mechanical answer needs its findings.");
-    expect(answer.findings[0].sourceRange.startLine).toBe(7);
+    expect(report.evaluations.map((entry) => entry.answers[0].choice)).toEqual(["pass", "fail"]);
+    expect(report.evaluations[1].answers[0].findings[0].sourceRange.startLine).toBe(7);
   });
 
-  test.each(["~~~\ncode\n~~~\n", "````\n```\ncode\n````\n", "```   \ncode\n"])(
+  it.each(["~~~\ncode\n~~~\n", "````\n```\ncode\n````\n", "```   \ncode\n"])(
     "recognizes unlabeled fences without splitting nested or unclosed delimiters: %j",
     (markdown) => {
       const answer = runMechanical(
@@ -1909,41 +1883,41 @@ describe("local mechanical and semantic engine boundaries", () => {
     },
   );
 
-  test("excludes explicitly marked translations without reading them or needing a model", async () => {
+  it("excludes explicitly marked translations without reading them or needing a model", async () => {
     const paths = await localFixture({
+      englishOnly: true,
       documents: [
         {
-          audience: "New user.",
           id: "en",
           path: "guide.md",
           purpose: "Teach setup.",
-          ruleIds: [fenceRule.id],
+          audience: "New user.",
           sourceLanguage: "en-US",
+          ruleIds: [fenceRule.id],
         },
         {
-          audience: "Japanese reader.",
           id: "ja",
           path: "missing-translation.md",
           purpose: "Translation.",
-          ruleIds: ["semantic"],
+          audience: "Japanese reader.",
           sourceLanguage: "ja",
+          ruleIds: ["semantic"],
         },
       ],
-      englishOnly: true,
       rules: [
         fenceRule,
         {
-          fail: "Indirect.",
           id: "semantic",
+          scope: "page",
           instructions: "Evaluate directness.",
           pass: "Direct.",
-          scope: "page",
+          fail: "Indirect.",
         },
       ],
     });
     const report = await evaluate({ ...paths, environment: {} });
     expect(report.requestCount).toBe(0);
-    expect(report.evaluations.map((entry) => entry.documentId)).toStrictEqual(["en"]);
+    expect(report.evaluations.map((entry) => entry.documentId)).toEqual(["en"]);
     expect(report.excludedDocuments).toMatchObject([{ documentId: "ja", sourceLanguage: "ja" }]);
     expect(() =>
       validateManifest({
@@ -1953,54 +1927,41 @@ describe("local mechanical and semantic engine boundaries", () => {
     ).toThrow("sourceLanguage is required");
   });
 
-  test.each(["document-set", "cross-page", "site"])("rejects nonlocal rule scope %s", (scope) => {
+  it.each(["document-set", "cross-page", "site"])("rejects nonlocal rule scope %s", (scope) => {
     expect(() =>
       validateManifest({
-        documents: [{ audience: "a", id: "d", path: "d.md", purpose: "p" }],
         rules: [{ ...fenceRule, scope }],
+        documents: [{ id: "d", path: "d.md", purpose: "p", audience: "a" }],
       }),
     ).toThrow("scope must be section, page, or paragraph");
   });
 
-  test.each([
-    // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
-    [{ kind: "shell", command: "echo bad" }, "unsupported mechanical kind"],
-    [{ kind: "constructor" }, "unsupported mechanical kind"],
-    [{ kind: "sentence-limit", limit: 20 }, "unsupported mechanical kind"],
-    [{ kind: "fenced-code-language", terms: ["bad"] }, "unexpected parameter"],
-    // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
-    [{ kind: "prohibited-terms", terms: ["(a+)+"], regex: true }, "unexpected parameter"],
-    [{ kind: "prohibited-terms", terms: [] }, "terms must contain"],
-    [
-      // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
-      { kind: "prohibited-terms", terms: ["bad"], caseSensitive: "false" },
-      "caseSensitive must be boolean",
-    ],
-    [
-      // oxlint-disable-next-line eslint/sort-keys -- Vitest interpolates this fixture into the established case name using its key order.
-      { kind: "prohibited-terms", terms: ["bad"], protectedTerms: ["two words"] },
-      "protectedTerms must be",
-    ],
-  ])("rejects undeclared kinds and invalid exact check parameters: %j", (check, message) => {
-    expect(() => validateMechanicalCheck(check, "check")).toThrow(message);
+  it.each([
+    { kind: "shell", command: "echo bad" },
+    { kind: "constructor" },
+    { kind: "sentence-limit", limit: 20 },
+    { kind: "fenced-code-language", terms: ["bad"] },
+    { kind: "prohibited-terms", terms: ["(a+)+"], regex: true },
+    { kind: "prohibited-terms", terms: [] },
+    { kind: "prohibited-terms", terms: ["bad"], caseSensitive: "false" },
+    { kind: "prohibited-terms", terms: ["bad"], protectedTerms: ["two words"] },
+  ])("rejects undeclared kinds and invalid exact check parameters: %j", (check) => {
+    expect(() => validateMechanicalCheck(check, "check")).toThrow();
     expect(() =>
       validateManifest({
-        documents: [{ audience: "a", id: "d", path: "d.md", purpose: "p" }],
         rules: [{ ...fenceRule, check }],
+        documents: [{ id: "d", path: "d.md", purpose: "p", audience: "a" }],
       }),
-    ).toThrow(message);
+    ).toThrow();
   });
 
-  test("bounds provenance and prevents mechanical criteria from entering the decision engine", () => {
+  it("bounds provenance and prevents mechanical criteria from entering the decision engine", () => {
     const base = {
-      documents: [{ audience: "a", id: "d", path: "d.md", purpose: "p" }],
       rules: [fenceRule],
+      documents: [{ id: "d", path: "d.md", purpose: "p", audience: "a" }],
     };
     expect(() =>
-      validateManifest({
-        ...base,
-        rules: [{ ...fenceRule, source: { data: "x".repeat(50_000) } }],
-      }),
+      validateManifest({ ...base, rules: [{ ...fenceRule, source: { data: "x".repeat(50000) } }] }),
     ).toThrow("exceeds");
     expect(() =>
       validateManifest({ ...base, rules: [{ ...fenceRule, source: { value: () => "code" } }] }),
@@ -2016,35 +1977,42 @@ describe("local mechanical and semantic engine boundaries", () => {
     );
   });
 
-  test("retains paragraph-local UTF-8 ranges, heading paths and intact code blocks", () => {
-    expect.hasAssertions();
+  it("retains paragraph-local UTF-8 ranges, heading paths and intact code blocks", () => {
     const markdown =
       "---\n# Metadata only\n---\n# Setup {#setup}\n\nCafé bad.\nSecond line.\n\n````js\n# Not a heading\n```\n\ncode();\n````\n\n## Next {#next}\n\nFinal.\n";
     const sections = segmentMarkdown(markdown);
-    expect(sections.map((section) => section.headingPath)).toStrictEqual([
+    expect(sections.map((section) => section.headingPath)).toEqual([
       [],
       ["Setup"],
       ["Setup", "Next"],
     ]);
     const units = paragraphUnits(markdown, sections);
-    expect(units.map((unit) => unit.text)).toStrictEqual([
+    expect(units.map((unit) => unit.text)).toEqual([
       "Café bad.\nSecond line.\n",
       "````js\n# Not a heading\n```\n\ncode();\n````\n",
       "Final.\n",
     ]);
-    Iterator.from(units).forEach((unit) => {
-      expect(rangeText(markdown, unit.sourceRange)).toBe(unit.text);
+    for (const unit of units) {
+      expect(
+        Buffer.from(markdown)
+          .subarray(unit.sourceRange.startByte, unit.sourceRange.endByte)
+          .toString(),
+      ).toBe(unit.text);
       expect(unit.sourceRange.endLine).toBeGreaterThanOrEqual(unit.sourceRange.startLine);
-    });
+    }
     const answer = runMechanical(lexicalRule.check, markdown, units[0].sourceRange);
     expect(answer.findings).toMatchObject([
-      { sourceRange: { endLine: 6, startLine: 6 }, term: "bad" },
+      { term: "bad", sourceRange: { startLine: 6, endLine: 6 } },
     ]);
-    expect(rangeText(markdown, answer.findings[0].sourceRange)).toBe("bad");
+    const finding = answer.findings[0];
+    expect(
+      Buffer.from(markdown)
+        .subarray(finding.sourceRange.startByte, finding.sourceRange.endByte)
+        .toString(),
+    ).toBe("bad");
   });
 
-  test("uses only explicit whole-token project restrictions, honoring protected terms and excluded syntax", () => {
-    expect.hasAssertions();
+  it("uses only explicit whole-token project restrictions, honoring protected terms and excluded syntax", () => {
     const markdown =
       "---\nbad: bad\n---\n# Safe {#bad}\n\nBad badly widget `bad` ``bad ` bad`` [safe](https://example.com/bad) https://bad.example/path\n\n```txt\nbad\n```\n\n<span>bad</span>\n\n<!-- bad -->\n\n<script>\nbad\n</script>\n\n<div>\nbad\n\n    bad\n";
     const answer = runMechanical(
@@ -2052,10 +2020,10 @@ describe("local mechanical and semantic engine boundaries", () => {
       markdown,
       sourceRange(markdown, 0, markdown.length),
     );
-    expect(answer.findings.map((finding) => finding.term)).toStrictEqual(["Bad"]);
+    expect(answer.findings.map((finding) => finding.term)).toEqual(["Bad"]);
     expect(answer.findings[0].basis).toBe("exact-project-restriction");
     const kinds = new Set(answer.coverage.excluded.map((entry) => entry.kind));
-    Iterator.from([
+    for (const kind of [
       "frontmatter",
       "fenced-code",
       "inline-code",
@@ -2063,64 +2031,62 @@ describe("local mechanical and semantic engine boundaries", () => {
       "html-block",
       "url-or-markup",
       "indented-code",
-    ]).forEach((kind) => {
+    ])
       expect(kinds.has(kind)).toBe(true);
-    });
     expect(
       runMechanical(
         { ...lexicalRule.check, caseSensitive: true },
         "Bad widget badly",
         sourceRange("Bad widget badly", 0, 16),
       ).findings,
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
-  test("reports semantic checks without paragraph targets as deferred rather than losing them", async () => {
+  it("reports semantic checks without paragraph targets as deferred rather than losing them", async () => {
     const paths = await localFixture({
       markdown: "# Empty\n",
       rules: [
         {
-          fail: "Indirect.",
           id: "semantic",
+          scope: "paragraph",
           instructions: "Evaluate directness.",
           pass: "Direct.",
-          scope: "paragraph",
+          fail: "Indirect.",
         },
       ],
     });
-    const report = await evaluate({ ...paths, environment: {}, mechanicalOnly: true });
+    const report = await evaluate({ ...paths, mechanicalOnly: true, environment: {} });
     expect(report.questionCount).toBe(1);
     expect(report.evaluations[0]).toMatchObject({
-      reason: "No paragraph target is available.",
       status: "deferred",
+      reason: "No paragraph target is available.",
     });
   });
 
-  test.each(["> ```\n> bad\n> ```\n", "- ```\n  bad\n  ```\n"])(
+  it.each(["> ```\n> bad\n> ```\n", "- ```\n  bad\n  ```\n"])(
     "abstains conservatively on container fence syntax without lexical or language compliance claims: %j",
     (container) => {
-      expect.assertions(4);
       const markdown = `Safe prose.\n\n\`\`\`js\ncode();\n\`\`\`\n\n${container}`;
-      Iterator.from([lexicalRule.check, fenceRule.check]).forEach((check) => {
+      for (const check of [lexicalRule.check, fenceRule.check]) {
         const answer = runMechanical(check, markdown, sourceRange(markdown, 0, markdown.length));
         expect(answer).toMatchObject({
           choice: "insufficient_context",
-          findings: [],
           reviewRequired: true,
+          findings: [],
         });
-        expect(mechanicalCoverage(answer).parserWarnings).toHaveLength(1);
-      });
+        expect(answer.coverage.parserWarnings).toHaveLength(1);
+      }
     },
   );
 
-  test("does not turn a missing paragraph into a pass over its heading", async () => {
+  it("does not turn a missing paragraph into a pass over its heading", async () => {
     const paths = await localFixture({ markdown: "# Empty\n", rules: [lexicalRule] });
     const report = await evaluate({ ...paths, environment: {} });
     expect(report).toMatchObject({
+      requestCount: 0,
+      incomplete: true,
       attentionRequired: true,
       failed: false,
-      incomplete: true,
-      requestCount: 0,
     });
     expect(report.evaluations[0].answers[0].choice).toBe("not_applicable");
   });

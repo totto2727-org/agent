@@ -1,88 +1,52 @@
-import type { Message, Part, Vars } from "#statechart/ir.ts";
+import type { Message, Part } from "../ir.ts";
 import { linesOf, parseState } from "./dot.ts";
-import { isString, matchesNull, matchesUndefined } from "#statechart/ir.ts";
 
-const START = /@!@!@STARTMSG (?<code>\d+):(?<level>\d+) @!@!@$/u;
-const END = /^@!@!@ENDMSG \d+ @!@!@$/u;
+const START = /@!@!@STARTMSG (\d+):(\d+) @!@!@$/;
+const END = /^@!@!@ENDMSG \d+ @!@!@$/;
 
-const FIRST_FRAME = 0;
-const ROOT_FRAME_COUNT = 1;
-const LAST_FRAME = -1;
-const EMPTY_LENGTH = 0;
-const START_LINE = 0;
-const FIRST_STATE_LINE = 1;
-const NO_BLANK_LINE = -1;
+const isCutMarker = (lastLine: string) => lastLine.startsWith("@!@!@");
 
-const isCutMarker = (lastLine: string): boolean => lastLine.startsWith("@!@!@");
+function cutMessage(open: Message[]) {
+  for (let i = open.length - 1; i > 0 && !open[i].body.length; i--) open[i - 1].body.pop();
+  return open[0]?.body.length ? open[0] : undefined;
+}
 
-const cutMessage = (open: Message[]): Message | undefined => {
-  while (open.length > ROOT_FRAME_COUNT && open.at(LAST_FRAME)?.body.length === EMPTY_LENGTH) {
-    open.pop();
-    open.at(LAST_FRAME)?.body.pop();
-  }
-  const root = open[FIRST_FRAME];
-  return !matchesUndefined(root) && root.body.length > EMPTY_LENGTH ? root : undefined;
-};
-
-const openMessage = (start: RegExpExecArray, line: string, open: Message[]): void => {
-  const { groups, index } = start;
-  // oxlint-disable-next-line eslint/sort-keys -- Keep the TLC message's established protocol key order.
-  const message: Message = { code: Number(groups?.code), level: Number(groups?.level), body: [] };
-  if (index > START_LINE) {message.beforeMarker = line.slice(START_LINE, index);}
-  open.at(LAST_FRAME)?.body.push(message);
-  open.push(message);
-};
-
-const closeMessage = (open: Message[]): Message | undefined => {
-  const done = open.pop();
-  return open.length === EMPTY_LENGTH ? done : undefined;
-};
-
-const readLine = (line: string, open: Message[]): Part | undefined => {
-  const start = START.exec(line);
-  if (!matchesNull(start)) {
-    openMessage(start, line, open);
-    return undefined;
-  }
-  if (END.test(line)) {return closeMessage(open);}
-  const frame = open.at(LAST_FRAME);
-  frame?.body.push(line);
-  return matchesUndefined(frame) ? line : undefined;
-};
-
-const readParts = function* (lines: Iterator<string>, open: Message[]): Generator<Part> {
-  // oxlint-disable-next-line rules/no-let -- Keep one native lookahead result so the final incomplete marker is recognized without buffering TLC output.
-  let next = lines.next();
-  while (next.done !== true) {
-    const line = next.value;
-    next = lines.next();
-    if (next.done === true && (!line || isCutMarker(line))) {break;}
-    const part = readLine(line, open);
-    if (!matchesUndefined(part)) {yield part;}
-  }
-};
-
-export const readMessages = function* (tlcOut: string | Iterable<string>): Generator<Part> {
+export function* readMessages(tlcOut: string | Iterable<string>): Generator<Part> {
   const lines = linesOf(tlcOut)[Symbol.iterator]();
   const open: Message[] = [];
   try {
-    yield* readParts(lines, open);
+    for (let next = lines.next(); !next.done;) {
+      const line = next.value;
+      next = lines.next();
+      if (next.done && (!line || isCutMarker(line))) break;
+      const start = START.exec(line);
+      if (start) {
+        const message: Message = { code: Number(start[1]), level: Number(start[2]), body: [] };
+        if (start.index) message.beforeMarker = line.slice(0, start.index);
+        open.at(-1)?.body.push(message);
+        open.push(message);
+      } else if (END.test(line)) {
+        const done = open.pop();
+        if (done && !open.length) yield done;
+      } else if (open.length) open[open.length - 1].body.push(line);
+      else yield line;
+    }
   } finally {
     lines.return?.();
   }
   const cut = cutMessage(open);
-  if (cut) {yield cut;}
-};
+  if (cut) yield cut;
+}
 
-export const textOf = ({ body }: Message): string =>
-  body.filter((part) => isString(part)).join("\n");
+export const textOf = ({ body }: Message) =>
+  body.filter((part) => typeof part === "string").join("\n");
 
-export const actionOf = (message: Message): string | undefined =>
-  /^\d+: (?:Back to state: )?<(?<action>[^\s>]+)/u.exec(textOf(message))?.groups?.action;
+export const actionOf = (m: Message) =>
+  /^\d+: (?:Back to state: )?<([^\s>]+)/.exec(textOf(m))?.[1];
 
-export const messageState = (message: Message): Vars => {
-  const lines = textOf(message).split("\n");
-  const blank = lines.findIndex((line, index) => index >= FIRST_STATE_LINE && !line.trim());
-  const body = lines.slice(FIRST_STATE_LINE, blank === NO_BLANK_LINE ? undefined : blank);
+export const messageState = (m: Message) => {
+  const lines = textOf(m).split("\n");
+  const body: string[] = [];
+  for (let i = 1; i < lines.length && lines[i].trim(); i++) body.push(lines[i]);
   return parseState(body.join("\n"));
 };

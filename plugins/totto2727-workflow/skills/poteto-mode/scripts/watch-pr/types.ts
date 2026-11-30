@@ -1,34 +1,21 @@
-import { isEmptyArray, isNumber } from "./native-predicates.ts";
-
-export type { ChecksFastPath, GitHubReader, RawReviewThread, ReviewThreadPage, RollupPage } from "./github-reader-types.ts";
-export type { BlockerVerdict, ExitCode, ProgressVerdict, QueueTerminalVerdict, TerminalVerdict, TimeoutVerdict, WatcherVerdict, WatchMode } from "./verdict-types.ts";
-
 declare const prNumberBrand: unique symbol;
-const FIRST_ITEM = 0;
-const NEXT_ITEM = 1;
-const MINIMUM_PR_NUMBER = 1;
-// oxlint-disable-next-line unicorn/no-null -- The existing non-empty tuple helper returns this sentinel for an empty array.
-const NO_ITEMS = null;
-export type PrNumber = number & Readonly<{ [prNumberBrand]: "PrNumber" }>;
-export type NonEmpty<T> = Readonly<[T, ...T[]]>;
-export const nonEmpty = function nonEmpty<T>(items: Readonly<T[]>): NonEmpty<T> | null {
-  return isEmptyArray(items) ? NO_ITEMS : [items[FIRST_ITEM], ...items.slice(NEXT_ITEM)];
-};
-export const parsePrNumber = function parsePrNumber(value: unknown, label = "PR number"): PrNumber {
-  if (!isNumber(value) || !Number.isInteger(value) || value < MINIMUM_PR_NUMBER) {
-    // oxlint-disable-next-line rules/require-tagged-error -- Preserve the native validation error consumed by both CLI and GitHub context parsing.
+export type PrNumber = number & { readonly [prNumberBrand]: "PrNumber" };
+export type NonEmpty<T> = readonly [T, ...T[]];
+export function nonEmpty<T>(items: readonly T[]): NonEmpty<T> | null {
+  return items.length === 0 ? null : [items[0], ...items.slice(1)];
+}
+export function parsePrNumber(value: unknown, label = "PR number"): PrNumber {
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0)
     throw new Error(`${label} must be a positive integer`);
-  }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The checked number is an integer in the PR number domain.
   return value as PrNumber;
-};
-export type Repository = Readonly<{
-  owner: string;
-  repo: string;
-}>;
-export type PrContext = Repository & Readonly<{
-  number: PrNumber;
-}>;
+}
+export interface Repository {
+  readonly owner: string;
+  readonly repo: string;
+}
+export interface PrContext extends Repository {
+  readonly number: PrNumber;
+}
 export type MergeStateStatus =
   | "BEHIND"
   | "BLOCKED"
@@ -51,198 +38,198 @@ export type ReviewDecision =
   | "CHANGES_REQUESTED"
   | "REVIEW_REQUIRED"
   | null;
-export type PullRequestFacts = Readonly<{
-  context: PrContext;
-  mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
-  mergeStateStatus: MergeStateStatus;
-  reviewDecision: ReviewDecision;
-  headRefOid: string | null;
-  headRefName: string;
-  baseRefName: string;
-  state: "OPEN" | "CLOSED" | "MERGED";
-  mergedAt: string | null;
-  isDraft: boolean;
-}>;
-export type OpenPullRequest = Readonly<{
-  number: PrNumber;
-  isCrossRepository: boolean;
-  headRefName: string;
-  baseRefName: string;
-}>;
-export type ReviewComment = Readonly<{
-  authorLogin: string | null;
-  body: string;
-  path: string | null;
-  line: number | null;
-  createdAt: string;
-}>;
-export type ReviewThread = Readonly<{
-  id: string;
-  firstComment: ReviewComment | null;
-  isBugbot: boolean;
-  bugbotReviewPasses: number;
-}>;
-type CheckDetails = Readonly<{
-  name: string;
-  reportedState: string;
-  description: string;
-  link: string;
-  workflow: string;
-}>;
+export interface PullRequestFacts {
+  readonly context: PrContext;
+  readonly mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+  readonly mergeStateStatus: MergeStateStatus;
+  readonly reviewDecision: ReviewDecision;
+  readonly headRefOid: string | null;
+  readonly headRefName: string;
+  readonly baseRefName: string;
+  readonly state: "OPEN" | "CLOSED" | "MERGED";
+  readonly mergedAt: string | null;
+  readonly isDraft: boolean;
+}
+export interface OpenPullRequest {
+  readonly number: PrNumber;
+  readonly isCrossRepository: boolean;
+  readonly headRefName: string;
+  readonly baseRefName: string;
+}
+export interface ReviewComment {
+  readonly authorLogin: string | null;
+  readonly body: string;
+  readonly path: string | null;
+  readonly line: number | null;
+  readonly createdAt: string;
+}
+export interface ReviewThread {
+  readonly id: string;
+  readonly firstComment: ReviewComment | null;
+  readonly isBugbot: boolean;
+  readonly bugbotReviewPasses: number;
+}
+interface CheckDetails {
+  readonly name: string;
+  readonly reportedState: string;
+  readonly description: string;
+  readonly link: string;
+  readonly workflow: string;
+}
 export type Check =
-  | (CheckDetails & Readonly<{ kind: "passed" }>)
-  | (CheckDetails & Readonly<{ kind: "skipped" }>)
-  | (CheckDetails & Readonly<{ kind: "failed" }>)
-  | (CheckDetails & Readonly<{ kind: "pending" }>)
-  | (CheckDetails & Readonly<{
-      kind: "code-review-gate";
-      name: "Code Review Gate";
-    }>);
-export type FailedCheck = Extract<Check, Readonly<{ kind: "failed" }>>;
-export type PendingCheck = Extract<Check, Readonly<{ kind: "pending" }>>;
-export type CheckRead = Readonly<{
-  source: "gh-pr-checks" | "graphql-rollup";
-  checks: NonEmpty<Check>;
-}>;
-export type CommitRollup = Readonly<{
-  oid: string;
-  state: RollupState;
-}>;
-export type GitHubMergeRefusal = Readonly<{
-  kind: "refused";
-  mergeStateStatus: "BLOCKED";
-  headRollupState: "ERROR" | "FAILURE";
-}>;
+  | (CheckDetails & { readonly kind: "passed" })
+  | (CheckDetails & { readonly kind: "skipped" })
+  | (CheckDetails & { readonly kind: "failed" })
+  | (CheckDetails & { readonly kind: "pending" })
+  | (CheckDetails & {
+      readonly kind: "code-review-gate";
+      readonly name: "Code Review Gate";
+    });
+export type FailedCheck = Extract<Check, { readonly kind: "failed" }>;
+export type PendingCheck = Extract<Check, { readonly kind: "pending" }>;
+export interface CheckRead {
+  readonly source: "gh-pr-checks" | "graphql-rollup";
+  readonly checks: NonEmpty<Check>;
+}
+export interface CommitRollup {
+  readonly oid: string;
+  readonly state: RollupState;
+}
+export interface GitHubMergeRefusal {
+  readonly kind: "refused";
+  readonly mergeStateStatus: "BLOCKED";
+  readonly headRollupState: "ERROR" | "FAILURE";
+}
 export type GitHubMergeAllowed =
-  | Readonly<{
-      kind: "allowed";
-      basis: "merge-state";
-      mergeStateStatus: Exclude<MergeStateStatus, "BLOCKED">;
-      headRollupState: RollupState;
-    }>
-  | Readonly<{
-      kind: "allowed";
-      basis: "rollup";
-      mergeStateStatus: "BLOCKED";
-      headRollupState: Exclude<RollupState, "ERROR" | "FAILURE">;
-    }>;
+  | {
+      readonly kind: "allowed";
+      readonly basis: "merge-state";
+      readonly mergeStateStatus: Exclude<MergeStateStatus, "BLOCKED">;
+      readonly headRollupState: RollupState;
+    }
+  | {
+      readonly kind: "allowed";
+      readonly basis: "rollup";
+      readonly mergeStateStatus: "BLOCKED";
+      readonly headRollupState: Exclude<RollupState, "ERROR" | "FAILURE">;
+    };
 export type GitHubMergeAssessment = GitHubMergeAllowed | GitHubMergeRefusal;
-type CiBase = Readonly<{
-  source: CheckRead["source"];
-  all: NonEmpty<Check>;
-  hadPreviousPassingCi: boolean;
-}>;
-export type CiFailing = CiBase & Readonly<{
-  kind: "ci-failing";
-  failed: NonEmpty<FailedCheck>;
-  pending: Readonly<PendingCheck[]>;
-  github: GitHubMergeAssessment;
-}>;
-export type CiGithubRejected = CiBase & Readonly<{
-  kind: "ci-github-rejected";
-  failed: Readonly<[]>;
-  pending: Readonly<PendingCheck[]>;
-  github: GitHubMergeRefusal;
-}>;
-export type CiPending = CiBase & Readonly<{
-  kind: "ci-pending";
-  failed: Readonly<[]>;
-  pending: NonEmpty<PendingCheck>;
-}>;
-export type CiClean = CiBase & Readonly<{
-  kind: "ci-clean";
-  failed: Readonly<[]>;
-  pending: Readonly<[]>;
-  github: GitHubMergeAllowed;
-}>;
+interface CiBase {
+  readonly source: CheckRead["source"];
+  readonly all: NonEmpty<Check>;
+  readonly hadPreviousPassingCi: boolean;
+}
+export type CiFailing = CiBase & {
+  readonly kind: "ci-failing";
+  readonly failed: NonEmpty<FailedCheck>;
+  readonly pending: readonly PendingCheck[];
+  readonly github: GitHubMergeAssessment;
+};
+export type CiGithubRejected = CiBase & {
+  readonly kind: "ci-github-rejected";
+  readonly failed: readonly [];
+  readonly pending: readonly PendingCheck[];
+  readonly github: GitHubMergeRefusal;
+};
+export type CiPending = CiBase & {
+  readonly kind: "ci-pending";
+  readonly failed: readonly [];
+  readonly pending: NonEmpty<PendingCheck>;
+};
+export type CiClean = CiBase & {
+  readonly kind: "ci-clean";
+  readonly failed: readonly [];
+  readonly pending: readonly [];
+  readonly github: GitHubMergeAllowed;
+};
 export type CiState = CiFailing | CiGithubRejected | CiPending | CiClean;
 export type PrSnapshot =
-  | Readonly<{
-      kind: "merged" | "closed";
-      context: PrContext;
-      facts: PullRequestFacts;
-    }>
-  | Readonly<{
-      kind: "open";
-      context: PrContext;
-      facts: PullRequestFacts;
-      threads: Readonly<ReviewThread[]>;
-      ci: CiState;
-      reviewAutomationRunning: boolean;
-    }>;
-export type ReadyPr = Readonly<{
-  kind: "ready-pr";
-  context: PrContext;
-  proof: Readonly<{
-    mergeability: "clear";
-    threads: Readonly<[]>;
-    ci: CiClean;
-    gate: Readonly<{
-      state: "OPEN";
-      reviewDecision: Exclude<ReviewDecision, "CHANGES_REQUESTED">;
-      draft: "not-draft" | "draft-allowed";
-    }>;
-  }>;
-}>;
-export type MergedPr = Readonly<{
-  kind: "merged-pr";
-  context: PrContext;
-  mergedAt: string | null;
-}>;
+  | {
+      readonly kind: "merged" | "closed";
+      readonly context: PrContext;
+      readonly facts: PullRequestFacts;
+    }
+  | {
+      readonly kind: "open";
+      readonly context: PrContext;
+      readonly facts: PullRequestFacts;
+      readonly threads: readonly ReviewThread[];
+      readonly ci: CiState;
+      readonly reviewAutomationRunning: boolean;
+    };
+export interface ReadyPr {
+  readonly kind: "ready-pr";
+  readonly context: PrContext;
+  readonly proof: {
+    readonly mergeability: "clear";
+    readonly threads: readonly [];
+    readonly ci: CiClean;
+    readonly gate: {
+      readonly state: "OPEN";
+      readonly reviewDecision: Exclude<ReviewDecision, "CHANGES_REQUESTED">;
+      readonly draft: "not-draft" | "draft-allowed";
+    };
+  };
+}
+export interface MergedPr {
+  readonly kind: "merged-pr";
+  readonly context: PrContext;
+  readonly mergedAt: string | null;
+}
 export type MergeGateReason =
   | "closed-without-merge"
   | "draft-pr"
   | "changes-requested";
 export type MergeBlocker =
-  | Readonly<{
-      kind: "merge-conflicts";
-      pr: PrContext;
-      facts: PullRequestFacts;
-    }>
-  | Readonly<{
-      kind: "review-threads";
-      pr: PrContext;
-      threads: NonEmpty<ReviewThread>;
-    }>
-  | Readonly<{
-      kind: "failing-checks";
-      pr: PrContext;
-      ci: CiFailing | CiGithubRejected;
-    }>
-  | Readonly<{
-      kind: "merge-gate";
-      pr: PrContext;
-      reason: MergeGateReason;
-    }>;
+  | {
+      readonly kind: "merge-conflicts";
+      readonly pr: PrContext;
+      readonly facts: PullRequestFacts;
+    }
+  | {
+      readonly kind: "review-threads";
+      readonly pr: PrContext;
+      readonly threads: NonEmpty<ReviewThread>;
+    }
+  | {
+      readonly kind: "failing-checks";
+      readonly pr: PrContext;
+      readonly ci: CiFailing | CiGithubRejected;
+    }
+  | {
+      readonly kind: "merge-gate";
+      readonly pr: PrContext;
+      readonly reason: MergeGateReason;
+    };
 export type QueryFailure =
-  | Readonly<{
-      kind: "json-parse";
-      retryable: true;
-      detail: string;
-    }>
-  | Readonly<{
-      kind: "missing-key";
-      retryable: true;
-      detail: string;
-      rawValue?: string;
-    }>
-  | Readonly<{
-      kind: "command-exit";
-      retryable: true;
-      detail: string;
-      code: number;
-    }>
-  | Readonly<{
-      kind: "checks-unavailable";
-      retryable: true;
-      detail: string;
-    }>
-  | Readonly<{
-      kind: "invalid-context-url";
-      retryable: false;
-      detail: string;
-      rawValue: string;
-    }>;
+  | {
+      readonly kind: "json-parse";
+      readonly retryable: true;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "missing-key";
+      readonly retryable: true;
+      readonly detail: string;
+      readonly rawValue?: string;
+    }
+  | {
+      readonly kind: "command-exit";
+      readonly retryable: true;
+      readonly detail: string;
+      readonly code: number;
+    }
+  | {
+      readonly kind: "checks-unavailable";
+      readonly retryable: true;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "invalid-context-url";
+      readonly retryable: false;
+      readonly detail: string;
+      readonly rawValue: string;
+    };
 /**
  * `frontier` names the lowest unmerged PR that is actually waiting, and
  * `pending` is that PR's checks only. Pooling every row's pending under the
@@ -254,24 +241,174 @@ export type QueryFailure =
  * checks do not block the frontier's merge. That is the Python watcher's
  * contract, not an attribution bug.
  */
-export type WaitingDecision = Readonly<{
-  kind: "waiting";
-  frontier: PrContext;
-  pending: NonEmpty<PendingCheck>;
-}>;
+export interface WaitingDecision {
+  readonly kind: "waiting";
+  readonly frontier: PrContext;
+  readonly pending: NonEmpty<PendingCheck>;
+}
 export type PrDecision =
-  | Readonly<{ kind: "blocker"; blocker: MergeBlocker }>
+  | { readonly kind: "blocker"; readonly blocker: MergeBlocker }
   | WaitingDecision
-  | Readonly<{ kind: "ready"; pr: ReadyPr }>
-  | Readonly<{ kind: "merged"; pr: MergedPr }>;
+  | { readonly kind: "ready"; readonly pr: ReadyPr }
+  | { readonly kind: "merged"; readonly pr: MergedPr };
 export type StackDecision =
-  | Readonly<{ kind: "blocker"; blocker: MergeBlocker }>
+  | { readonly kind: "blocker"; readonly blocker: MergeBlocker }
   | WaitingDecision
-  | Readonly<{ kind: "clear"; prs: NonEmpty<ReadyPr | MergedPr> }>;
-export type PollingOptions = Readonly<{
-  interval: number;
-  sweepInterval: number;
-  timeout: number;
-  maxQueryErrors: number;
-  allowDraft: boolean;
-}>;
+  | { readonly kind: "clear"; readonly prs: NonEmpty<ReadyPr | MergedPr> };
+export type WatchMode = "single" | "stack" | "queued-stack";
+interface EventBase<K extends string, M extends WatchMode = WatchMode> {
+  readonly schemaVersion: 1;
+  readonly sequence: number;
+  readonly observedAt: string;
+  readonly mode: M;
+  readonly kind: K;
+}
+interface Progress<K extends string, M extends WatchMode = WatchMode>
+  extends EventBase<K, M> {
+  readonly terminal: false;
+}
+interface Terminal<
+  K extends string,
+  C extends number,
+  M extends WatchMode = WatchMode,
+> extends EventBase<K, M> {
+  readonly terminal: true;
+  readonly exitCode: C;
+}
+export type ProgressVerdict =
+  | (Progress<"QUEUE", "queued-stack"> & {
+      readonly queue: NonEmpty<PrContext>;
+    })
+  | (Progress<"STATUS", "stack" | "queued-stack"> & {
+      readonly reason: "poll" | "whole-stack-sweep";
+      readonly rows: NonEmpty<PrSnapshot>;
+    })
+  | (Progress<"WAITING"> & {
+      readonly frontier: PrContext;
+      readonly reason:
+        | {
+            readonly kind: "pending-checks";
+            readonly pending: NonEmpty<PendingCheck>;
+          }
+        | { readonly kind: "merge-queue"; readonly unmergedCount: number };
+    })
+  | (Progress<"ADVANCE", "queued-stack"> & {
+      readonly merged: PrContext;
+      readonly frontier: PrContext;
+      readonly remaining: number;
+    })
+  | (Progress<"RETRY"> & {
+      readonly failure: QueryFailure;
+      readonly consecutiveFailures: number;
+      readonly retryInSeconds: number;
+    });
+export type BlockerVerdict =
+  | (Terminal<"BLOCKER", 2> & {
+      readonly blocker: Extract<
+        MergeBlocker,
+        { readonly kind: "merge-conflicts" }
+      >;
+    })
+  | (Terminal<"BLOCKER", 3> & {
+      readonly blocker: Extract<
+        MergeBlocker,
+        { readonly kind: "review-threads" }
+      >;
+    })
+  | (Terminal<"BLOCKER", 4> & {
+      readonly blocker: Extract<
+        MergeBlocker,
+        { readonly kind: "failing-checks" }
+      >;
+    })
+  | (Terminal<"BLOCKER", 6> & {
+      readonly blocker: Extract<MergeBlocker, { readonly kind: "merge-gate" }>;
+    })
+  | (Terminal<"BLOCKER", 7> & {
+      readonly blocker: {
+        readonly kind: "status-query";
+        readonly failures: number;
+        readonly failure: QueryFailure;
+      };
+    });
+export type TimeoutVerdict = Terminal<"TIMEOUT", 5> & {
+  readonly reason:
+    | {
+        readonly kind: "pending-checks";
+        readonly pending: NonEmpty<PendingCheck>;
+      }
+    | { readonly kind: "status-unavailable"; readonly failure: QueryFailure }
+    | {
+        readonly kind: "queued-stack";
+        readonly frontier: PrContext;
+        readonly unmergedCount: number;
+      };
+};
+export type TerminalVerdict =
+  | (Terminal<"STATUS", 0> & {
+      readonly reason: "status-only";
+      readonly rows: NonEmpty<PrSnapshot>;
+    })
+  | (Terminal<"READY", 0, "single" | "stack"> & {
+      readonly scope:
+        | { readonly kind: "single"; readonly pr: ReadyPr | MergedPr }
+        | {
+            readonly kind: "stack";
+            readonly prs: NonEmpty<ReadyPr | MergedPr>;
+          };
+    })
+  | (Terminal<"COMPLETE", 0, "queued-stack"> & {
+      readonly queue: NonEmpty<PrContext>;
+      readonly merged: NonEmpty<MergedPr>;
+    })
+  | BlockerVerdict
+  | TimeoutVerdict;
+export type WatcherVerdict = ProgressVerdict | TerminalVerdict;
+export type ExitCode = TerminalVerdict["exitCode"];
+export type QueueTerminalVerdict =
+  | Extract<TerminalVerdict, { readonly kind: "COMPLETE" }>
+  | BlockerVerdict
+  | TimeoutVerdict;
+export type ChecksFastPath =
+  | { readonly kind: "checks"; readonly checks: readonly Check[] }
+  | {
+      readonly kind: "unusable";
+      readonly exitCode: number;
+      readonly stderr: string;
+    };
+export interface RollupPage {
+  readonly checks: readonly Check[];
+  readonly endCursor: string | null;
+}
+export interface RawReviewThread {
+  readonly id: string;
+  readonly firstComment: ReviewComment | null;
+  readonly resolved: boolean;
+}
+export interface ReviewThreadPage {
+  readonly threads: readonly RawReviewThread[];
+  readonly endCursor: string | null;
+}
+export interface GitHubReader {
+  originRepo(): Promise<Repository | null>;
+  currentPr(pr: PrNumber | null): Promise<PrContext>;
+  pullRequest(context: PrContext): Promise<PullRequestFacts>;
+  openPullRequests(repository: Repository): Promise<readonly OpenPullRequest[]>;
+  checksFastPath(context: PrContext): Promise<ChecksFastPath>;
+  checkRollupPage(
+    context: PrContext,
+    after: string | null
+  ): Promise<RollupPage>;
+  reviewThreadPage(
+    context: PrContext,
+    after: string | null
+  ): Promise<ReviewThreadPage>;
+  commitRollups(context: PrContext): Promise<readonly CommitRollup[]>;
+}
+export interface PollingOptions {
+  readonly interval: number;
+  readonly sweepInterval: number;
+  readonly timeout: number;
+  readonly maxQueryErrors: number;
+  readonly allowDraft: boolean;
+}

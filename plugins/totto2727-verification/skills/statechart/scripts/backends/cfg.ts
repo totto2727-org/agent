@@ -1,14 +1,13 @@
-import { CHART_STATES, RERUN_STATES, visitItems } from '#statechart/ir.ts';
-import type { ConfigSection, Spec } from '#statechart/ir.ts';
+import { CHART_STATES, type ConfigSection, RERUN_STATES, type Spec } from "../ir.ts";
 
-export const configText = function configText(sections: ConfigSection[], extra: string[]): string {
+export function configText(sections: ConfigSection[], extra: string[]) {
   const lines: string[] = [];
-  visitItems(sections, (section) => {lines.push(`${section.key} ${section.tokens.join(" ")}`);});
+  for (const s of sections) lines.push(`${s.key} ${s.tokens.join(" ")}`);
   lines.push(...extra);
   return lines.join("\n");
-};
+}
 
-export const boundRun = (module: string): string =>
+export const boundRun = (module: string) =>
   [
     `---- MODULE ChartBound ----`,
     `EXTENDS ${module}`,
@@ -18,9 +17,9 @@ export const boundRun = (module: string): string =>
     `====`,
   ].join("\n");
 
-export const chartRun = function chartRun({ module, variables, invariants }: Spec, tag: string): string {
+export function chartRun({ module, variables, invariants }: Spec, tag: string) {
   const every: string[] = [];
-  visitItems(invariants, (name) => {every.push(`(IF ~${name} THEN {"${name}"} ELSE {}) \\cup `);});
+  for (const name of invariants) every.push(`(IF ~${name} THEN {"${name}"} ELSE {}) \\cup `);
   return [
     `---- MODULE ChartRun ----`,
     `EXTENDS ${module}`,
@@ -31,4 +30,4 @@ export const chartRun = function chartRun({ module, variables, invariants }: Spe
     `ChartMark == ChartBroken = {} \\/ ChartTLC!PrintT(<<"${tag}", <<${variables.join(", ")}>>, ChartBroken>>)`,
     `====`,
   ].join("\n");
-};
+}

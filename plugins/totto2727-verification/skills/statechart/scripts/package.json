@@ -2,9 +2,6 @@
   "name": "@cursor-skill/statechart",
   "private": true,
   "type": "module",
-  "imports": {
-    "#statechart/*": "./*"
-  },
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts"
   },

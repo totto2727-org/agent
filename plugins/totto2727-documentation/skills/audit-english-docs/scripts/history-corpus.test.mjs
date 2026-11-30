@@ -1,125 +1,198 @@
-/* oxlint-disable eslint/max-lines -- Keep both existing history test groups discoverable from one Vitest entry file. */
-// oxlint-disable-next-line rules/no-node-imports -- Inspect the history CLI's filesystem artifacts.
-import { readFile, writeFile } from "node:fs/promises";
-// oxlint-disable-next-line rules/no-node-imports -- Inspect the history CLI artifacts at their native locations.
-import path from "node:path";
-import { afterEach, assert, describe, expect, test } from "vitest";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterEach, describe, expect, it } from "vitest";
+
 import { evaluate } from "./evaluate.mjs";
-import { object } from "./evaluation-validation.mjs";
-import {
-  cleanupFixtures,
-  evaluation,
-  repositoryFixture,
-  runHistoryCli,
-  sample,
-  score,
-  temporaryDirectory,
-} from "./history-corpus-fixture.mjs";
 import { parseArguments, prepareCorpus, scoreCorpus, scoreReport } from "./history-corpus.mjs";
-import { matchesUndefined } from "./native-predicates.mjs";
 
-// oxlint-disable-next-line unicorn/no-null -- A page-scoped report has JSON null in its section field.
-const PAGE_SECTION = null;
+const execute = promisify(execFile);
+const script = fileURLToPath(new URL("./history-corpus.mjs", import.meta.url));
+const directories = [];
+const revision = "a".repeat(40);
 
-/** @type {(fixture: Awaited<ReturnType<typeof repositoryFixture>>) => object} */
-const expectedManifest = (fixture) => ({
-  documents: [
-    {
-      audience: fixture.samples[0].audience,
-      id: "sample-0001",
-      path: "sample-0001.md",
-      purpose: fixture.samples[0].purpose,
-      ruleIds: ["direct"],
-      sections: [{ endLine: 4, headingPath: [], id: "target", startLine: 3 }],
-    },
-  ],
-  model: "typesafe/jev",
-  rulesFile: fixture.rulesPath,
-  threshold: 0.8,
+async function temporaryDirectory() {
+  const directory = await mkdtemp(
+    resolve(process.env.JCODE_SCRATCH_DIR ?? tmpdir(), "history-corpus-test-"),
+  );
+  directories.push(directory);
+  return directory;
+}
+
+function sample(overrides = {}) {
+  return {
+    id: "historical-negative",
+    documentId: "sample-0001",
+    family: "guide-family",
+    split: "calibration",
+    revision,
+    path: "guide.md",
+    startLine: 3,
+    endLine: 4,
+    purpose: "Help the reader configure the tool.",
+    audience: "A new user.",
+    ruleIds: ["direct"],
+    expected: { direct: "fail" },
+    ruleScopes: { direct: "section" },
+    ...overrides,
+  };
+}
+
+function evaluation(overrides = {}) {
+  return {
+    documentId: "sample-0001",
+    scope: "section",
+    section: { id: "target", sourceRange: { startLine: 3, endLine: 4 } },
+    questions: [{ id: "q-1", rule: { id: "direct", scope: "section" } }],
+    answers: [{ questionId: "q-1", choice: "fail", confidence: 0.95, reviewRequired: true }],
+    status: "complete",
+    ...overrides,
+  };
+}
+
+function score(entries, samples = [sample()]) {
+  return scoreReport({ threshold: 0.8, evaluations: entries }, { version: 1, samples });
+}
+
+async function repositoryFixture() {
+  const repository = await temporaryDirectory();
+  const git = (...args) => execute("git", ["-C", repository, ...args]);
+  await git("init", "--quiet");
+  const page =
+    "# Guide\n\n## Configure\nSet the configuration.\n\n## Reference\nFull-page context.\n";
+  await writeFile(resolve(repository, "guide.md"), page);
+  await git("add", "guide.md");
+  await git(
+    "-c",
+    "user.name=totto2727-ai",
+    "-c",
+    "user.email=2000.0727.hayato+ai@gmail.com",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "commit",
+    "--quiet",
+    "-m",
+    "Create test history",
+  );
+  const { stdout } = await git("rev-parse", "HEAD");
+  const samples = [
+    sample({ revision: stdout.trim() }),
+    sample({
+      id: "independent-positive",
+      family: "independent-family",
+      split: "holdout",
+      revision: stdout.trim(),
+      expected: { direct: "pass" },
+    }),
+  ];
+  for (const item of samples) delete item.documentId;
+  const specPath = resolve(repository, "corpus.json");
+  const rulesPath = resolve(repository, "rules.json");
+  await writeFile(specPath, JSON.stringify(samples));
+  await writeFile(
+    rulesPath,
+    JSON.stringify([
+      {
+        id: "direct",
+        scope: "section",
+        instructions: "Evaluate directness.",
+        pass: "Direct.",
+        fail: "Indirect.",
+      },
+    ]),
+  );
+  await writeFile(resolve(repository, "guide.md"), "Worktree content must not be used.\n");
+  return {
+    repository,
+    page,
+    samples,
+    specPath,
+    rulesPath,
+    outputDir: resolve(repository, "prepared"),
+  };
+}
+
+afterEach(async () => {
+  await Promise.all(
+    directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
+  );
 });
 
-/** @type {(report: Awaited<ReturnType<typeof evaluate>>, revision: string) => object} */
-const dryRunState = (report, revision) => {
-  const [entry] = report.evaluations;
-  assert(!matchesUndefined(entry), "Dry-run report needs its evaluation.");
-  assert("state" in entry, "Dry-run evaluation needs its state.");
-  const serialized = JSON.stringify(entry.state);
-  return {
-    evaluationCount: report.evaluations.length,
-    leakedLabels: ["historical-negative", revision].filter((label) => serialized.includes(label)),
-    markdown: entry.state.evidence.page.markdown,
-    section: entry.section,
-  };
-};
-
-// oxlint-disable-next-line eslint/max-lines-per-function -- The real Git preparation cases share this Vitest group name and cleanup hook.
 describe("historical document preparation", () => {
-  afterEach(async () => {
-    await cleanupFixtures();
-  });
-
-  test("extracts pinned full pages, hides labels, preserves ranges, and feeds the evaluator", async () => {
+  it("extracts pinned full pages, hides labels, preserves ranges, and feeds the evaluator", async () => {
     const fixture = await repositoryFixture();
     const { manifest, labels } = await prepareCorpus({ ...fixture, split: "calibration" });
-    const { documents, model, rulesFile, threshold } = manifest;
-    expect({ documents, model, rulesFile, threshold }).toStrictEqual(expectedManifest(fixture));
-    await expect(readFile(path.resolve(fixture.outputDir, "sample-0001.md"), "utf8")).resolves.toBe(
-      fixture.page,
-    );
+    expect(manifest).toMatchObject({
+      model: "typesafe/jev",
+      threshold: 0.8,
+      rulesFile: fixture.rulesPath,
+    });
+    expect(manifest.documents).toEqual([
+      {
+        id: "sample-0001",
+        path: "sample-0001.md",
+        purpose: fixture.samples[0].purpose,
+        audience: fixture.samples[0].audience,
+        ruleIds: ["direct"],
+        sections: [{ id: "target", startLine: 3, endLine: 4, headingPath: [] }],
+      },
+    ]);
+    expect(await readFile(resolve(fixture.outputDir, "sample-0001.md"), "utf8")).toBe(fixture.page);
     expect(labels.samples[0]).toMatchObject({
+      id: "historical-negative",
       documentId: "sample-0001",
       expected: { direct: "fail" },
-      id: "historical-negative",
       revision: fixture.samples[0].revision,
     });
     const report = await evaluate({
+      manifestPath: resolve(fixture.outputDir, "manifest.json"),
+      outputPath: resolve(fixture.outputDir, "dry-run.json"),
       dryRun: true,
       environment: {},
-      manifestPath: path.resolve(fixture.outputDir, "manifest.json"),
-      outputPath: path.resolve(fixture.outputDir, "dry-run.json"),
     });
-    expect(dryRunState(report, fixture.samples[0].revision)).toMatchObject({
-      evaluationCount: 1,
-      leakedLabels: [],
-      markdown: fixture.page,
-      section: { id: "target", sourceRange: { endLine: 4, startLine: 3 } },
+    expect(report.evaluations).toHaveLength(1);
+    expect(report.evaluations[0].section).toMatchObject({
+      id: "target",
+      sourceRange: { startLine: 3, endLine: 4 },
     });
+    expect(report.evaluations[0].state.evidence.page.markdown).toBe(fixture.page);
+    expect(JSON.stringify(report.evaluations[0].state)).not.toContain("historical-negative");
+    expect(JSON.stringify(report.evaluations[0].state)).not.toContain(fixture.samples[0].revision);
     const dryScore = scoreReport(report, labels);
-    expect({
-      coverage: dryScore.coverage,
-      infrastructureErrors: dryScore.totals.infrastructureError,
-      reason: dryScore.rows[0].reason,
-    }).toMatchObject({
-      coverage: { exact: true, expected: 1, matched: 1 },
-      infrastructureErrors: 1,
-      reason: "not_evaluated",
-    });
+    expect(dryScore.coverage).toMatchObject({ expected: 1, matched: 1, exact: true });
+    expect(dryScore.totals.infrastructureError).toBe(1);
+    expect(dryScore.rows[0].reason).toBe("not_evaluated");
   });
 
-  test("keeps neutral IDs stable across split selection and refuses to overwrite outputs", async () => {
+  it("keeps neutral IDs stable across split selection and refuses to overwrite outputs", async () => {
     const fixture = await repositoryFixture();
     const result = await prepareCorpus({ ...fixture, split: "holdout" });
-    expect(result.manifest.documents.map((document) => document.id)).toStrictEqual(["sample-0002"]);
+    expect(result.manifest.documents.map((document) => document.id)).toEqual(["sample-0002"]);
     await expect(prepareCorpus({ ...fixture, split: "holdout" })).rejects.toMatchObject({
       code: "EEXIST",
     });
   });
 
-  test.each([
+  it.each([
     ["unpinned revision", { revision: "HEAD" }, "full Git object ID"],
     ["out-of-range excerpt", { endLine: 500 }, "Source range exceeds page"],
-    ["unknown rule", { expected: {}, ruleIds: ["missing"] }, "Unknown rule"],
+    ["unknown rule", { ruleIds: ["missing"], expected: {} }, "Unknown rule"],
     ["unselected label", { expected: { other: "pass" } }, "selected rules"],
   ])("rejects %s before creating artifacts", async (_name, change, message) => {
     const fixture = await repositoryFixture();
     await writeFile(fixture.specPath, JSON.stringify([{ ...fixture.samples[0], ...change }]));
     await expect(prepareCorpus(fixture)).rejects.toThrow(message);
-    await expect(readFile(path.resolve(fixture.outputDir, "manifest.json"))).rejects.toMatchObject({
+    await expect(readFile(resolve(fixture.outputDir, "manifest.json"))).rejects.toMatchObject({
       code: "ENOENT",
     });
   });
 
-  test("rejects family leakage even when preparing only calibration", async () => {
+  it("rejects family leakage even when preparing only calibration", async () => {
     const fixture = await repositoryFixture();
     fixture.samples[1].family = fixture.samples[0].family;
     await writeFile(fixture.specPath, JSON.stringify(fixture.samples));
@@ -128,9 +201,10 @@ describe("historical document preparation", () => {
     );
   });
 
-  test("runs the prepare CLI with explicit spec and rule paths", async () => {
+  it("runs the prepare CLI with explicit spec and rule paths", async () => {
     const fixture = await repositoryFixture();
-    await runHistoryCli([
+    await execute(process.execPath, [
+      script,
       "prepare",
       "--repository",
       fixture.repository,
@@ -143,27 +217,20 @@ describe("historical document preparation", () => {
       "--rules",
       fixture.rulesPath,
     ]);
-    const manifestText = await readFile(path.resolve(fixture.outputDir, "manifest.json"), "utf8");
-    const manifest = object(JSON.parse(manifestText), "prepared manifest");
+    const manifest = JSON.parse(
+      await readFile(resolve(fixture.outputDir, "manifest.json"), "utf8"),
+    );
     expect(manifest.documents).toHaveLength(2);
   });
 });
 
-/** @type {[string, string, keyof ReturnType<typeof score>["totals"]][]} */
-const confusionCases = [
-  ["fail", "fail", "truePositive"],
-  ["pass", "pass", "trueNegative"],
-  ["fail", "pass", "falseAcceptance"],
-  ["pass", "fail", "falseRejection"],
-];
-
-// oxlint-disable-next-line eslint/max-lines-per-function -- Keep the current scoring cases under their Vitest group name and cleanup hook.
 describe("historical judgment scoring", () => {
-  afterEach(async () => {
-    await cleanupFixtures();
-  });
-
-  test.each(confusionCases)(
+  it.each([
+    ["fail", "fail", "truePositive"],
+    ["pass", "pass", "trueNegative"],
+    ["fail", "pass", "falseAcceptance"],
+    ["pass", "fail", "falseRejection"],
+  ])(
     "counts expected %s / predicted %s as %s without mistaking fail review for abstention",
     (expected, predicted, counter) => {
       const result = score(
@@ -171,9 +238,9 @@ describe("historical judgment scoring", () => {
           evaluation({
             answers: [
               {
+                questionId: "q-1",
                 choice: predicted,
                 confidence: 0.8,
-                questionId: "q-1",
                 reviewRequired: predicted === "fail",
               },
             ],
@@ -182,10 +249,10 @@ describe("historical judgment scoring", () => {
         [sample({ expected: { direct: expected } })],
       );
       expect(result.coverage).toMatchObject({
-        exact: true,
         expected: 1,
-        exploratory: 0,
         labeled: 1,
+        exploratory: 0,
+        exact: true,
       });
       expect(result.totals[counter]).toBe(1);
       expect(result.totals.abstention).toBe(0);
@@ -194,43 +261,43 @@ describe("historical judgment scoring", () => {
     },
   );
 
-  test.each([
+  it.each([
     ["not_applicable", 0.99],
     ["insufficient_context", 0.99],
     ["pass", 0.79],
     ["fail", 0.79],
   ])("keeps %s at confidence %s out of pass/fail statistics", (choice, confidence) => {
     const result = score([
-      evaluation({ answers: [{ choice, confidence, questionId: "q-1", reviewRequired: true }] }),
+      evaluation({ answers: [{ questionId: "q-1", choice, confidence, reviewRequired: true }] }),
     ]);
     expect(result.totals).toMatchObject({
+      total: 1,
       abstention: 1,
       falseAcceptance: 0,
       falseRejection: 0,
-      total: 1,
-      trueNegative: 0,
       truePositive: 0,
+      trueNegative: 0,
     });
   });
 
-  test("reports every missing label rather than dropping absent evaluations", () => {
+  it("reports every missing label rather than dropping absent evaluations", () => {
     const result = score([]);
-    expect(result.coverage).toMatchObject({ exact: false, expected: 1, matched: 0, missing: 1 });
-    expect(result.totals).toMatchObject({ infrastructureError: 1, missing: 1, total: 1 });
+    expect(result.coverage).toMatchObject({ expected: 1, matched: 0, missing: 1, exact: false });
+    expect(result.totals).toMatchObject({ total: 1, infrastructureError: 1, missing: 1 });
   });
 
-  test.each([
-    ["error", evaluation({ answers: [], status: "error" }), "evaluation_error"],
-    ["dry run", evaluation({ answers: [], status: "dry_run" }), "not_evaluated"],
+  it.each([
+    ["error", evaluation({ status: "error", answers: [] }), "evaluation_error"],
+    ["dry run", evaluation({ status: "dry_run", answers: [] }), "not_evaluated"],
     ["missing answer", evaluation({ answers: [] }), "missing"],
     [
       "invalid confidence",
-      evaluation({ answers: [{ choice: "pass", confidence: 2, questionId: "q-1" }] }),
+      evaluation({ answers: [{ questionId: "q-1", choice: "pass", confidence: 2 }] }),
       "malformed_answer",
     ],
     [
       "unknown choice",
-      evaluation({ answers: [{ choice: "maybe", confidence: 0.9, questionId: "q-1" }] }),
+      evaluation({ answers: [{ questionId: "q-1", choice: "maybe", confidence: 0.9 }] }),
       "malformed_answer",
     ],
   ])("records %s as infrastructure instead of model error", (_name, entry, reason) => {
@@ -240,7 +307,7 @@ describe("historical judgment scoring", () => {
     expect(result.totals.falseAcceptance).toBe(0);
   });
 
-  test("detects duplicate evaluations, duplicate answers, and unexpected questions", () => {
+  it("detects duplicate evaluations, duplicate answers, and unexpected questions", () => {
     const duplicate = score([evaluation(), evaluation()]);
     expect(duplicate.coverage).toMatchObject({ duplicates: 1, exact: false });
     expect(duplicate.totals.infrastructureError).toBe(1);
@@ -248,15 +315,13 @@ describe("historical judgment scoring", () => {
     entry.answers.push({ ...entry.answers[0] });
     expect(score([entry]).coverage).toMatchObject({ duplicates: 1, exact: false });
     expect(score([evaluation({ documentId: "unexpected" })]).coverage).toMatchObject({
-      exact: false,
       missing: 1,
+      exact: false,
     });
-    expect(score([evaluation({ scope: "page", section: PAGE_SECTION })]).coverage.exact).toBe(
-      false,
-    );
+    expect(score([evaluation({ scope: "page", section: null })]).coverage.exact).toBe(false);
   });
 
-  test("rejects ambiguous question identities and mismatched source ranges", () => {
+  it("rejects ambiguous question identities and mismatched source ranges", () => {
     const duplicateIds = evaluation({
       questions: [
         { id: "q-1", rule: { id: "direct" } },
@@ -264,59 +329,60 @@ describe("historical judgment scoring", () => {
       ],
     });
     const result = score([duplicateIds], [sample({ ruleIds: ["direct", "flow"] })]);
-    expect(result.coverage).toMatchObject({ exact: false, expected: 2, missing: 2 });
+    expect(result.coverage).toMatchObject({ expected: 2, missing: 2, exact: false });
     expect(result.totals.infrastructureError).toBe(2);
     const wrongRange = evaluation({
-      section: { id: "target", sourceRange: { endLine: 4, startLine: 1 } },
+      section: { id: "target", sourceRange: { startLine: 1, endLine: 4 } },
     });
-    expect(score([wrongRange]).coverage).toMatchObject({ exact: false, missing: 1 });
+    expect(score([wrongRange]).coverage).toMatchObject({ missing: 1, exact: false });
     const extraAnswer = evaluation();
-    extraAnswer.answers.push({ choice: "pass", confidence: 1, questionId: "unknown" });
+    extraAnswer.answers.push({ questionId: "unknown", choice: "pass", confidence: 1 });
     expect(score([extraAnswer]).issues).toContainEqual({
-      documentId: "sample-0001",
       kind: "unexpected_answer",
+      documentId: "sample-0001",
       questionId: "unknown",
     });
   });
 
-  test("does not include exploratory judgments in the gold confusion matrix", () => {
+  it("does not include exploratory judgments in the gold confusion matrix", () => {
     const item = sample({
       ruleIds: ["direct", "flow"],
       ruleScopes: { direct: "section", flow: "page" },
     });
     const entry = evaluation({
-      answers: [{ choice: "pass", confidence: 0.9, questionId: "q-2", reviewRequired: false }],
-      questions: [{ id: "q-2", rule: { id: "flow" } }],
       scope: "page",
-      section: PAGE_SECTION,
+      section: null,
+      questions: [{ id: "q-2", rule: { id: "flow" } }],
+      answers: [{ questionId: "q-2", choice: "pass", confidence: 0.9, reviewRequired: false }],
     });
     const result = score([evaluation(), entry], [item]);
-    expect(result.coverage).toMatchObject({ exact: true, expected: 2, exploratory: 1, labeled: 1 });
+    expect(result.coverage).toMatchObject({ expected: 2, labeled: 1, exploratory: 1, exact: true });
     expect(result.totals).toMatchObject({
-      exploratory: 1,
-      labeled: 1,
       total: 2,
-      trueNegative: 0,
+      labeled: 1,
+      exploratory: 1,
       truePositive: 1,
+      trueNegative: 0,
     });
     expect(result.rows[1].expected).toBeNull();
     expect(result.perRule.flow).toMatchObject({
-      exploratory: 1,
       labeled: 0,
+      exploratory: 1,
       predictedPass: 1,
       trueNegative: 0,
     });
   });
 
-  test("writes incomplete coverage from the public CLI and exits nonzero", async () => {
+  it("writes incomplete coverage from the public CLI and exits nonzero", async () => {
     const directory = await temporaryDirectory();
-    const reportPath = path.resolve(directory, "report.json");
-    const labelsPath = path.resolve(directory, "labels.json");
-    const outputPath = path.resolve(directory, "score.json");
+    const reportPath = resolve(directory, "report.json");
+    const labelsPath = resolve(directory, "labels.json");
+    const outputPath = resolve(directory, "score.json");
     await writeFile(reportPath, JSON.stringify({ evaluations: [] }));
     await writeFile(labelsPath, JSON.stringify({ samples: [sample()] }));
     await expect(
-      runHistoryCli([
+      execute(process.execPath, [
+        script,
         "score",
         "--report",
         reportPath,
@@ -326,17 +392,16 @@ describe("historical judgment scoring", () => {
         outputPath,
       ]),
     ).rejects.toMatchObject({ code: 1 });
-    const scored = object(JSON.parse(await readFile(outputPath, "utf8")), "CLI score");
-    expect(scored.coverage).toMatchObject({
-      exact: false,
+    expect(JSON.parse(await readFile(outputPath, "utf8")).coverage).toMatchObject({
       missing: 1,
+      exact: false,
     });
-    await expect(scoreCorpus({ labelsPath, outputPath, reportPath })).rejects.toMatchObject({
+    await expect(scoreCorpus({ reportPath, labelsPath, outputPath })).rejects.toMatchObject({
       code: "EEXIST",
     });
   });
 
-  test("rejects unknown, duplicate, and incomplete command arguments", () => {
+  it("rejects unknown, duplicate, and incomplete command arguments", () => {
     expect(() => parseArguments([])).toThrow("prepare or score");
     expect(() => parseArguments(["score", "--output"])).toThrow("Missing value");
     expect(() => parseArguments(["prepare", "--random", "x"])).toThrow("Unknown argument");

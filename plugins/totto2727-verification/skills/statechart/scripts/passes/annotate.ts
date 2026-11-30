@@ -1,137 +1,128 @@
-import { findLoop, findTrace, hasRule, matchesUndefined, must, pastState, stateKey, valuesOf, visitItems } from '#statechart/ir.ts';
-import type { Graph, Lasso, Mark, Past, PathStep, Rule, State, Step, Trace, TraceState, Value, Vars } from '#statechart/ir.ts';
+import {
+  findLoop,
+  findTrace,
+  type Graph,
+  hasRule,
+  type Lasso,
+  type Mark,
+  must,
+  type Past,
+  pastState,
+  type PathStep,
+  type Rule,
+  stateKey,
+  type Step,
+  type Trace,
+  type TraceState,
+  type Value,
+  valuesOf,
+} from "../ir.ts";
 
-interface StateFinder {
-  (values: Value[]): string | undefined;
-  add: (id: string, values: Value[]) => Map<string, string> | undefined;
-}
-
-interface Lookup {
-  find?: StateFinder;
-  names: string[];
-}
-
-const FIRST_STATE = 0;
-const PREVIOUS_STEP = 1;
-
-export const finder = (graph: Graph, names: string[]): StateFinder => {
-  const cache: { ids?: Map<string, string> } = {};
-  const find = (values: Value[]): string | undefined => {
-    if (!cache.ids) {
-      const index = new Map<string, string>();
-      cache.ids = index;
-      visitItems(graph.states, ([id, state]) => {
-        if (!(state.excluded ?? false)) {index.set(stateKey(valuesOf(state.vars, names)), id);}
-      });
+export const finder = (graph: Graph, names: string[]) => {
+  let ids: Map<string, string> | undefined;
+  const find = (values: Value[]) => {
+    if (!ids) {
+      ids = new Map();
+      for (const [id, s] of graph.states)
+        if (!s.excluded) ids.set(stateKey(valuesOf(s.vars, names)), id);
     }
-    return cache.ids.get(stateKey(values));
+    return ids.get(stateKey(values));
   };
-  find.add = (id: string, values: Value[]) => cache.ids?.set(stateKey(values), id);
+  find.add = (id: string, values: Value[]) => ids?.set(stateKey(values), id);
   return find;
 };
 
-export const mark = function mark(
+export function mark(
   graph: Graph,
   marks: Iterable<Mark>,
-  { names, rules, find = finder(graph, names) }: Lookup & { rules: Rule[] },
-): Past {
+  names: string[],
+  rules: Rule[],
+  find = finder(graph, names),
+) {
   const byName = new Map<string, Rule>();
-  visitItems(rules, (rule) => {byName.set(rule.name, rule);});
+  for (const rule of rules) byName.set(rule.name, rule);
   const past: Past = new Map();
-  visitItems(marks, ({ values, broken }) => {
+  for (const { values, broken } of marks) {
     const id = find(values);
-    const state = matchesUndefined(id) ? undefined : graph.states.get(id);
-    visitItems(broken, (name) => {
+    const state = id === undefined ? undefined : graph.states.get(id);
+    for (const name of broken) {
       const rule = must(byName, name);
-      if (state) {state.breaks.push(rule);}
-      else {
-        const key = stateKey(values);
-        past.set(key, (past.get(key) ?? new Set()).add(rule));
-      }
-    });
-  });
+      if (state) state.breaks.push(rule);
+      else past.set(stateKey(values), (past.get(stateKey(values)) ?? new Set()).add(rule));
+    }
+  }
   return past;
-};
-
-export const deadEnds = function deadEnds(graph: Graph, rule: Rule): void {
-  const from = new Set<string>();
-  visitItems(graph.steps, (currentStep) => {from.add(currentStep.from);});
-  visitItems(graph.states, ([id, state]) => {if (!state.past && !from.has(id)) {state.breaks.push(rule);}});
-};
-
-interface ReplayEnd {
-  action: string;
-  excluded: boolean;
-  from: string | undefined;
-  inherited: Rule[] | undefined;
-  initial: boolean;
-  taken: (to: string | undefined) => boolean;
-  to: string;
-  values: Value[];
-  vars: Vars;
 }
 
-const replayEnd = (graph: Graph, trace: ReturnType<typeof findTrace<string>>, excludes: boolean): ReplayEnd => {
-  const end = trace.length - PREVIOUS_STEP;
-  const from = trace[end - PREVIOUS_STEP]?.id;
-  const { action, id, values, vars } = trace[end];
-  const taken = (to: string | undefined): boolean =>
-    graph.steps.some((step) => step.from === from && step.to === to && step.action === action);
-  const reached = matchesUndefined(id) ? undefined : graph.states.get(id);
-  const excluded = excludes && !matchesUndefined(reached) && end > FIRST_STATE && !reached.past && !taken(id);
-  const to = excluded ? `past ${id} ${action} ${from}` : id ?? `past ${graph.states.size}`;
-  return { action, excluded, from, inherited: excluded ? reached.breaks : undefined, initial: end === FIRST_STATE, taken, to, values, vars };
-};
+export function deadEnds(graph: Graph, rule: Rule) {
+  const from = new Set<string>();
+  for (const t of graph.steps) from.add(t.from);
+  for (const [id, s] of graph.states) if (!s.past && !from.has(id)) s.breaks.push(rule);
+}
 
-const recordState = (graph: Graph, end: ReplayEnd, { find, past }: { find: StateFinder; past: Past }): State => {
-  const existing = graph.states.get(end.to);
-  if (existing) {return existing;}
-  const marked = end.inherited ?? past.get(stateKey(end.values)) ?? [];
-  const recorded = pastState(end.vars, end.initial, marked, end.excluded);
-  graph.states.set(end.to, recorded);
-  if (!end.excluded) {find.add(end.to, end.values);}
-  return recorded;
-};
-
-export type PastLookup = Lookup & { excludes: boolean; past: Past };
-
-export const addPast = function addPast(
+export function addPast(
   graph: Graph,
   counterexample: TraceState[],
-  { excludes, names, past, rule, find = finder(graph, names) }: PastLookup & { rule: Rule },
-): void {
+  names: string[],
+  rule: Rule,
+  past: Past,
+  excludes: boolean,
+  find = finder(graph, names),
+) {
   const trace = findTrace(counterexample, names, rule, find);
-  const end = replayEnd(graph, trace, excludes);
-  const last = recordState(graph, end, { find, past });
-  if (!hasRule(last.breaks, rule)) {last.breaks.push(rule);}
-  (last.ends ??= []).push(rule);
-  const { action, from, to } = end;
-  if (!matchesUndefined(from) && last.past && !end.taken(to)) {
-    // oxlint-disable-next-line eslint/sort-keys -- Preserve the replay graph's existing step key order.
-    graph.steps.push({ from, to, action });
-  }
-};
-
-const outgoingSteps = (graph: Graph, seq: { id: string | undefined }[]): Map<string | undefined, Step[]> => {
-  const out = new Map<string | undefined, Step[]>();
-  visitItems(seq, (state) => {out.set(state.id, []);});
-  visitItems(graph.steps, (step) => {out.get(step.from)?.push(step);});
-  return out;
-};
-
-export const lasso = function lasso(graph: Graph, trace: Trace, { names, find = finder(graph, names) }: Lookup): Lasso | undefined {
-  const { seq, loop } = findLoop(trace, names, find);
-  const start = seq[FIRST_STATE]?.id;
-  if (matchesUndefined(start)) {return undefined;}
-  const out = outgoingSteps(graph, seq);
-  const route: PathStep[] = [];
-  const missingStep = seq.some((state, index) => {
-    if (index === FIRST_STATE) {return false;}
-    const step = out.get(seq[index - PREVIOUS_STEP].id)?.find((candidate) => candidate.to === state.id && candidate.action === state.action);
-    if (matchesUndefined(step)) {return true;}
-    route.push({ action: step.action, state: step.to, step });
+  const end = trace.length - 1;
+  const from = trace[end - 1]?.id;
+  const action = trace[end].action;
+  const taken = (to: string | undefined) => {
+    for (const t of graph.steps)
+      if (t.from === from && t.to === to && t.action === action) return true;
     return false;
-  });
-  // oxlint-disable-next-line eslint/sort-keys -- Preserve the field order returned for a replayed counterexample.
-  return missingStep ? undefined : { start, path: route, loop, stutters: loop === seq.length - PREVIOUS_STEP };
-};
+  };
+  let to = trace[end].id;
+  const reached = to === undefined ? undefined : graph.states.get(to);
+  const excluded = excludes && reached !== undefined && end > 0 && !reached.past && !taken(to);
+  if (excluded) to = `past ${to} ${action} ${from}`;
+  to ??= `past ${graph.states.size}`;
+  let last = graph.states.get(to);
+  if (!last) {
+    const marked = excluded ? reached.breaks : (past.get(stateKey(trace[end].values)) ?? []);
+    last = pastState(trace[end].vars, end === 0, marked, excluded);
+    graph.states.set(to, last);
+    if (!excluded) find.add(to, trace[end].values);
+  }
+  if (!hasRule(last.breaks, rule)) last.breaks.push(rule);
+  (last.ends ??= []).push(rule);
+  if (from !== undefined && last.past && !taken(to)) graph.steps.push({ from, to, action });
+}
+
+export function lasso(
+  graph: Graph,
+  trace: Trace,
+  names: string[],
+  find = finder(graph, names),
+): Lasso | undefined {
+  const { seq, loop } = findLoop(trace, names, find);
+  const start = seq[0]?.id;
+  if (start === undefined) return undefined;
+  const out = new Map<string | undefined, Step[]>();
+  for (const s of seq) out.set(s.id, []);
+  for (const t of graph.steps) out.get(t.from)?.push(t);
+  const route: PathStep[] = [];
+  for (let i = 1; i < seq.length; i++) {
+    let step: Step | undefined;
+    for (const t of out.get(seq[i - 1].id) ?? [])
+      if (t.to === seq[i].id && t.action === seq[i].action) {
+        step = t;
+        break;
+      }
+    if (!step) return undefined;
+    route.push({ action: step.action, state: step.to, step });
+  }
+  const stutters = loop === seq.length - 1;
+  return {
+    start,
+    path: route,
+    loop,
+    stutters,
+  };
+}
