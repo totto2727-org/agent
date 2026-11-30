@@ -2,7 +2,7 @@
 name: audit-english-docs
 description: >-
   Audit English developer documentation against ASD-STE100 using local checks and optional semantic review.
-compatibility: Node.js 22 or later. Semantic evaluation additionally requires curl and the configured Cloudflare environment from cloudflare-ai.
+compatibility: Node.js 22 or later. Semantic evaluation additionally requires Vite+ to install the skill's locked Effect dependency, curl, and the configured Cloudflare environment from cloudflare-ai.
 ---
 
 # Documentation Quality

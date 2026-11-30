@@ -96,7 +96,7 @@ These changes belong to `poteto-mode`, not to separate local skills:
 
 These relationships explain where pstack is used; they do not count as changes to upstream skill files.
 
-- [`audit-english-docs`](../plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md) uses the drafting baseline in `technical-writing` and owns rule-by-rule verification, dictionary evidence, and exception review. Writers can apply the seven drafting rules without loading the evaluator.
+- [`audit-english-docs`](../plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md) uses the drafting baseline in `technical-writing` and owns rule-by-rule verification, dictionary evidence, and exception review. Writers can apply the seven drafting rules without loading the evaluator. The evaluator retains the Effect Digest cache-key fix from the former `documentation-quality` skill on `main`, not the local lint refactor.
 - [`visual-explainer-ja`](../plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) can take a draft from the relevant pstack workflow and render the report in Japanese. It is not a fork of a pstack renderer.
 
 ## Reproduce a skill comparison

@@ -39,6 +39,7 @@ jobs:
         shell: bash
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
+          vp -C plugins/totto2727-documentation/skills/audit-english-docs install --prod --frozen-lockfile
           vp test run plugins/totto2727-documentation/skills/audit-english-docs/scripts
           vp exec bun test plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr
           # Match the TLC release and checksum pinned by the upstream statechart runner.
@@ -48,4 +49,13 @@ jobs:
             --output "$TLA2TOOLS"
           printf '%s  %s\n' 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88 "$TLA2TOOLS" | sha256sum --check
           java -version
-          vp node --disable-warning=ExperimentalWarning --test plugins/totto2727-verification/skills/statechart/scripts/test/*.test.ts
+          statechart_tests=plugins/totto2727-verification/skills/statechart/scripts/test
+          # The CLI signal tests observe a child process during a short write window.
+          vp node --disable-warning=ExperimentalWarning --test "$statechart_tests/cli.test.ts"
+          files=()
+          for file in "$statechart_tests"/*.test.ts; do
+            if [[ "$file" != "$statechart_tests/cli.test.ts" ]]; then
+              files+=("$file")
+            fi
+          done
+          vp node --disable-warning=ExperimentalWarning --test "${files[@]}"
