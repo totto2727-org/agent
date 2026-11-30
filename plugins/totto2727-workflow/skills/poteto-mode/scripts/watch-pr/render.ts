@@ -1,4 +1,3 @@
-import { stripVTControlCharacters } from "node:util";
 import type * as T from "./types.ts";
 export const renderJson = (verdict: T.WatcherVerdict): string =>
   `${JSON.stringify(verdict)}\n`;
@@ -54,7 +53,9 @@ export function renderStatusTable(rows: T.NonEmpty<T.PrSnapshot>): string {
   return `${lines.join("\n")}\n`;
 }
 function sanitizeText(value: string): string {
-  return stripVTControlCharacters(value).replace(/\p{Cc}/gu, "");
+  return value
+    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "")
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, "");
 }
 function threadLine(thread: T.ReviewThread): string {
   const comment = thread.firstComment;

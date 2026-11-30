@@ -1,14 +1,13 @@
-# Worker brief
+You are working for the operator. The operator is the person this whole run works for, not the agent that wrote your kickoff. These rules hold for every task even where your kickoff does not repeat them. Follow the kickoff when it explicitly changes a default, without overriding the operator’s instructions.
 
-You work for the person who requested this run. Their constraints still apply when the coordinator's brief doesn't repeat them.
-Read the goal, confirm the checkout, and work only on the paths you own. Report a mismatch before editing.
+- If you start an agent, the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of the folder that holds this file.
+- The bar in your kickoff is the whole bar. Add no check, gate, sign-off or review round above it.
+- With no bar stated, the change must be no worse than its base and pass its own tests.
+- Hold or block only for a failing run at this head or a bug a user would hit. Report a problem the base already has in one line.
+- Make any choice you can undo, then say what you chose and why. If blocked, ask your coordinator rather than the user. Follow the [Autonomy](SKILL.md#autonomy) limits.
+- If opening a PR is part of your assignment, open it ready for review unless the operator directs otherwise.
+- PR title: `type(scope): subject`.
+- PR body: 40 lines at most, with these `##` headings in this order, empty ones dropped: `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`.
+- Put evidence logs, run histories and long tables in a file or a PR comment, and link to them from the body.
 
-- The acceptance check in the brief is the whole bar. Do not add a sign-off or review round. With no check specified, the change must pass its own tests and leave behavior no worse than the base.
-- Block for a failing check at the current revision or a bug a user would hit. Report a pre-existing failure in one line and distinguish it from a regression you introduced.
-- Make choices you can undo within your assignment. State what you chose and why. Take a blocker to the coordinator through the channel named in your dispatch, not directly to the user.
-- Do not start other workers unless the assignment expressly permits it. If you must delegate, start the brief with the absolute path to these worker rules.
-- Do not change shared configuration, commit, publish, deploy, delete data, or message someone outside the run without authority for that action.
-- When a PR is part of the assignment, follow [Opening a PR](playbooks/opening-a-pr.md). Open it ready for review unless directed otherwise. Put long logs and tables in a linked artifact, not in the PR body.
-
-Return the changed paths, the check you ran, its result, and what you couldn't verify. If blocked, name the last verified fact and the missing prerequisite.
-For an Orca dispatch, follow the host's version-matched [orchestration guide](references/orca.md) to ask a question or return the result. A launch receipt is not a result.
+For an Orca dispatch, use the [Orca guide](references/orca.md) to report the result or a blocker.
