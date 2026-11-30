@@ -29,7 +29,7 @@ The [eight design decisions](https://x.com/murong97358/status/212453112282685487
 
 The comparison starts from [the mirror's `skills/` at `9dd3408`](https://github.com/backnotprop/pstack/tree/9dd340887a043aa1da07a0d5c4e6918bbb3a02a0/skills), not Cursor's earlier release or the mirror's current default branch.
 The upstream path is `skills/<skill>/`; the destination is `plugins/<plugin>/skills/<skill>/`. Each heading names the destination plugin. The comparison includes the entire skill directory, not just `SKILL.md`.
-The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/62a2ecbaa66d905123087f692bda0b717cfb019b/plugins) distributes 57 of the 59 upstream skills across six plugins. Of those 57, 23 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
+The [reviewed agent tree](https://github.com/totto2727-org/agent/tree/a335704cfc06e10c9f74bba698e6334b4309283a/plugins) distributes 57 of the 59 upstream skills across six plugins. Of those 57, 23 have substantive adaptations, one adds only a source link, and 33 have no substantive change (including five with formatting changes only).
 Copying the upstream MIT notice into each distributed skill is a shared packaging change.
 
 ### `totto2727-principle` (24)
@@ -45,7 +45,7 @@ Copying the upstream MIT notice into each distributed skill is a shared packagin
 ### `totto2727-workflow` (7)
 
 - [automate-me](../plugins/totto2727-workflow/skills/automate-me/SKILL.md): Retain the evidence window, cross-session comparison, interview, drafting, and user evaluation. Limit evidence to authorized workspace sessions or user-supplied examples. Edit maintained sources; private examples and the result are not published by drafting the skill.
-- [poteto-help](../plugins/totto2727-workflow/skills/poteto-help/SKILL.md): Keep the task-to-skill routes, close calls, prompt examples, and advice for a drifting session. Replace Cursor configuration with Orca readiness, and point the retired TypeScript route to `domain-type-modeling`. The [prompt guide and recipes](../plugins/totto2727-workflow/skills/poteto-help/references/) support that choice without launching a worker or changing settings.
+- [poteto-help](../plugins/totto2727-workflow/skills/poteto-help/SKILL.md): Keep the original task routes, troubleshooting, and reply format of at most one example prompt. Replace Cursor-specific setup, custom modes, and `/loop` with Orca readiness and host-aware guidance. Point links to their distributed plugins, route type design to `domain-type-modeling`, and omit the retired `make-bot-ui` route. Distinguish a PR status request from the Babysit playbook. The [prompt guide and recipes](../plugins/totto2727-workflow/skills/poteto-help/references/) keep the original examples except where access, skill selection, or the execution host changes the advice.
 - [poteto-mode](../plugins/totto2727-workflow/skills/poteto-mode/SKILL.md): Keep the upstream principle triggers, autonomy and worker rules, playbook index, and reply guidance. Link to each principle’s owner. Use native Codex or Jcode delegation for short investigations under one owner, and supervised Orca for independent ownership or worktrees. See [playbooks and executable adaptations](#playbooks-and-executable-adaptations) below.
 - [recall](../plugins/totto2727-workflow/skills/recall/SKILL.md): Reconstruct context from authorized, workspace-scoped history and shared records. Verify claims against current Git, PR, or ticket state. Use a supplied handoff and identify missing history when the runtime cannot provide it.
 - [reflect](../plugins/totto2727-workflow/skills/reflect/SKILL.md): Keep the upstream selection criteria for a lesson worth retaining. Use the current conversation or its authorized transcript as evidence. Propose edits against maintained skill sources, wait for approval, and do not patch an installed cache or silently publish the result.
@@ -106,7 +106,7 @@ The import commit already uses the plugin layout, so this comparison works in th
 
 ```sh
 import=e8b114fa99a593684d90d110ca630cdd01204a00
-reviewed=62a2ecbaa66d905123087f692bda0b717cfb019b
+reviewed=a335704cfc06e10c9f74bba698e6334b4309283a
 skill=plugins/totto2727-workflow/skills/poteto-mode
 git diff --name-status "$import" "$reviewed" -- "$skill/"
 git diff "$import" "$reviewed" -- "$skill/"
