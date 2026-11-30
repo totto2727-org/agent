@@ -6,22 +6,27 @@ disable-model-invocation: true
 
 # Poteto mode
 
-Open with the user's goal and the smallest change that would meet it. Then proceed.
-A question that a cheap experiment could settle belongs in the experiment, not in the user's inbox.
-
 ## Non-negotiables
 
-- Name the data shape before you write logic. When a change crosses a function boundary, use [architect](../architect/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/architect/SKILL.md)) to settle the signatures and who owns the data.
-- Use [swarm](../swarm/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/swarm/SKILL.md)) to split independent work, [arena](../arena/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/arena/SKILL.md)) to compare attempts at the same brief, and [interrogate](../interrogate/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/interrogate/SKILL.md)) to challenge a contested design or diff.
-- Before a commit, reread the diff and cut redundant code. Before review, use [no-comments](../no-comments/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/no-comments/SKILL.md)) to find comments the code could make unnecessary.
-- For a defect, reproduce it through the interface that failed. For a UI or CLI change, drive the actual app. A passing build cannot tell you what the user saw.
-- Before reporting a measured number, use [benchmark-checklist](../benchmark-checklist/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-verification/skills/benchmark-checklist/SKILL.md)). Before acting on a bot review, test its claim against the current head.
-- Use [unslop](../unslop/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/unslop/SKILL.md)) for prose, including your reply. Use [technical-writing](../technical-writing/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/technical-writing/SKILL.md)) for docs, PR descriptions, and commit messages. Its document-specific guides cover READMEs, AGENTS.md, and ADRs.
-- Keep a [decision log](../show-me-your-work/SKILL.md) during long or unattended work. Open each worker brief, PR rationale, and final report with the goal.
+The Principles section below grounds every trigger. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose leaf SKILL.md you read this session.
+
+The remaining triggers live only here:
+
+- First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
+- Starting any worker → follow [Workers](#workers).
+- A fork you could settle by running something → prototype it per [Prototype](playbooks/prototype.md) instead of asking.
+- Code → name the data shape first. Across a function boundary → [architect](../architect/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/architect/SKILL.md)). Fan-out → [swarm](../swarm/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/swarm/SKILL.md)). Bakeoff → [arena](../arena/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/arena/SKILL.md)). Contested design → [interrogate](../interrogate/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/interrogate/SKILL.md)).
+- Prose, your reply included → [unslop](../unslop/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/unslop/SKILL.md)). Docs, PR descriptions, commit messages → [technical-writing](../technical-writing/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/technical-writing/SKILL.md)).
+- Before commit → review the diff for redundant code. Before review → [no-comments](../no-comments/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/no-comments/SKILL.md)).
+- Shipping UI / IDE / CLI → drive the actual interface.
+- A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-verification/skills/benchmark-checklist/SKILL.md)).
+- PR status → [Babysit](playbooks/babysit.md). Landing a green stack → [Shipping](playbooks/shipping.md).
+- Bot review comments → judge each on its merits.
+- Long or unattended work → [show-me-your-work](../show-me-your-work/SKILL.md).
 
 ## Principles
 
-Read the leaf for a principle when its trigger applies. In the reply, name the principle and the choice it changed. Cite only leaves you actually read this session.
+Read the leaf skill in full for any principle you apply. Each entry names when it applies.
 
 **Core**
 
@@ -64,17 +69,21 @@ Read the leaf for a principle when its trigger applies. In the reply, name the p
 
 ## Autonomy
 
-Make a reversible choice within scope, then say what you chose and why. No is an acceptable answer: if an addition doesn't earn its place, say so.
-An instruction to keep going means finish the agreed work without routine check-ins. It does not authorize a deployment, deletion, force-push, or external message.
-Stop at the user's review gate or a side effect outside the authorized scope.
+**Just do it.** Reversible work within the agreed scope proceeds without asking. Stop at the user's review gate or a side effect outside that scope.
+
+**Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages.
+
+**Session overrides:** "Don't stop" / "going to bed" / "run until done" / "be fully autonomous" → keep going within the agreed scope.
+
+**No is an acceptable answer.** Asked whether to do something, invited to add scope, or shown an approach, reply with your real judgment. Decline, push back, or say "this doesn't earn its place" when true. A recommendation is a judgment, not a validation. Agreement is not the default, candor over sycophancy.
 
 ## Workers
 
 The session that received the task runs the playbook and owns the result. Follow the playbook's delegation steps and select a [harness route](#harness). Keep coupled changes with one owner. Start independent assignments concurrently when the playbook calls for it.
-Give workers with filesystem access the absolute path to the [worker rules](worker.md) in their checkout. For a worker without access, include the applicable rules in its brief. Give the goal, owned paths, starting revision, acceptance check, and expected result. Point to files instead of pasting their contents.
+Start a worker brief with `Read <path>/worker.md before anything else.`, using the absolute path in the worker’s checkout. If the worker cannot read the file, include the applicable rules. Give the goal and assignment, with file pointers rather than pasted context.
 Match the model and effort to the role. Start from the user's choices, including saved role choices from [setup-pstack](../setup-pstack/SKILL.md), then use harness defaults. Honor explicit requirements, and check the effective choice. Do not substitute a route, model, or effort the user required without agreement.
 Use a fresh worker for a new item or fix round. Include the original brief, later directives, and the previous report and revision. Resume the previous worker when it owns uncommitted changes or a running process that would be costly to move.
-Review its diff and run the acceptance check yourself. A report from the author isn't an independent second opinion. For a second opinion, give the same brief to a model from another provider and identify the reviewer. If none can run, report that the cross-provider review did not run.
+You own every worker’s work. Review the diff and write your own summary. For a second opinion, give the same brief to a model from another provider and identify the reviewer. If none can run, report that the cross-provider review did not run.
 
 ## Harness
 
@@ -84,21 +93,10 @@ Use the active workspace's authorized sessions for history. If Orca cannot suppl
 
 ## Writing the reply
 
-Lead with what changes for the user. Use short declarative sentences with no long dash or colon as a connector. Give each claim its evidence, or label it as an inference or a guess. State what remains unverified. Never hand the user a check you could run.
+Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run.
 
 ## Playbooks
 
-Choose the playbook by the result the user needs. Open it and put its applicable steps in the task list before you start. Follow the user's constraints over playbook defaults.
+Match the task to a playbook and open its steps. Copy them into the task list first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)).
 
-| When the user needs to…                       | Start here                                                                                                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Understand a symptom before changing code     | [Investigation](playbooks/investigation.md), [runtime forensics](playbooks/runtime-forensics.md), or [trace forensics](playbooks/trace-forensics.md) |
-| Fix incorrect or slow behavior                | [Bug fix](playbooks/bug-fix.md) or [performance issue](playbooks/perf-issue.md)                                                                      |
-| Change an interface or its implementation     | [Feature](playbooks/feature.md), [refactoring](playbooks/refactoring.md), or [visual parity](playbooks/visual-parity.md)                             |
-| Choose or measure an approach                 | [Prototype](playbooks/prototype.md), [evaluation](playbooks/eval.md), or [hillclimb](playbooks/hillclimb.md)                                         |
-| Author a skill or plan several changes        | [Authoring a skill](playbooks/authoring-a-skill.md) or [multi-phase plan](playbooks/multi-phase-plan.md)                                             |
-| Open, monitor, or land a change               | [Opening a PR](playbooks/opening-a-pr.md), [babysit](playbooks/babysit.md), or [shipping](playbooks/shipping.md)                                     |
-| Coordinate extended work                      | [Autonomous run](playbooks/autonomous-run.md), [independent queue](playbooks/autopilot-full.md), or [dependent stack](playbooks/autopilot-stack.md)  |
-| Pause, resume, or remove completed workspaces | [Pause safely](playbooks/pause-safely.md), [session pickup](playbooks/session-pickup.md), or [worktree cleanup](playbooks/worktree-cleanup.md)       |
-
-Large, cross-cutting, or unattended work, or a task no playbook fits, routes to [figure-it-out](../figure-it-out/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-engineering/skills/figure-it-out/SKILL.md)).
+[Investigation](playbooks/investigation.md), [Bug fix](playbooks/bug-fix.md), [Perf issue](playbooks/perf-issue.md), [Hillclimb](playbooks/hillclimb.md), [Runtime forensics](playbooks/runtime-forensics.md), [Trace forensics](playbooks/trace-forensics.md), [Feature](playbooks/feature.md), [Refactoring](playbooks/refactoring.md), [Prototype](playbooks/prototype.md), [Visual parity](playbooks/visual-parity.md), [Authoring a skill](playbooks/authoring-a-skill.md), [Eval](playbooks/eval.md), [Babysit](playbooks/babysit.md), [Shipping](playbooks/shipping.md), [Autonomous run](playbooks/autonomous-run.md), [Autopilot-full](playbooks/autopilot-full.md), [Autopilot-stack](playbooks/autopilot-stack.md), [Session pickup](playbooks/session-pickup.md), [Pause safely](playbooks/pause-safely.md), [Multi-phase plan](playbooks/multi-phase-plan.md), [Worktree cleanup](playbooks/worktree-cleanup.md), [Opening a PR](playbooks/opening-a-pr.md).
