@@ -25,8 +25,8 @@ A prompt states the intent and the check for done. The playbook supplies the ste
 
 ## Design before the plan
 
-- If two designs make different trade-offs, ask what evidence would distinguish them. For UI, compare the options with screenshots or videos.
-- Let a prototype answer a question you can settle by running code. Review the plan against that evidence.
+- Never take the first design. Ask for prototypes of a few options, with screenshots or videos for UI, and pick from the evidence.
+- Let prototypes answer the open questions. Don't review an abstract plan adversarially, because reviewers invent risks that never happen.
 - For a shared package or API, ask for the README or a tutorial first, then work back to the code. The doc becomes the target the agent checks itself against.
 - Ask for the plan only after the design is settled. Each step of the plan ends in a check.
 
@@ -48,4 +48,4 @@ A prompt states the intent and the check for done. The playbook supplies the ste
 
 - Restate the goal: "i said the goal is to repro. i did not ask for a fix yet."
 - Name the principle: "apply prove it works. show me the real output, not the build log."
-- Ask which decision the rule changed. The reply should name it.
+- The reply names the decision the rule changed.

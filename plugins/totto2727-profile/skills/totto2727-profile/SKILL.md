@@ -9,23 +9,23 @@ Use these defaults only for totto2727 or when explicitly selected. General-purpo
 
 ## Resolve the active profile
 
-For the target repository, get its worktree root with `git -C <target-directory> rev-parse --show-toplevel`. If `PROFILE.local.md` exists at that root, read it before applying the defaults below. Each local setting overrides the corresponding default; omitted settings retain their defaults. Repeat this resolution when switching repositories. Do not search parent repositories, sibling worktrees, or the home directory. Outside a Git worktree, use the selected personal profile without a repository override.
+Read `PROFILE.local.md` if present at the target repository's worktree root. Its settings override the defaults below; user and repository instructions take precedence over both.
 
-An explicit user instruction or a binding repository instruction takes precedence over personal defaults. A profile sets preferences, not permissions to publish or disclose information. Never put credentials in a profile or copy its private contents into a commit, PR, or report. The local file is optional; do not create one just to restate the defaults.
+Profiles do not grant permissions. Do not store credentials in a profile or publish its private contents.
 
 ## Workflow choices
 
-Prefer independent, verifiable assignments when parallel work saves time. Aim for about five minutes per assignment. Around ten minutes, check progress and split or redirect stalled work. Keep long-running checks owned while other safe work continues.
-
-Use the installed task skill if available. For project and issue management, use [Projektor](../projektor/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/projektor/SKILL.md)). For connected services and GitHub access, use the host-provided [oo skill](https://github.com/oomol-lab/oo-cli/blob/main/contrib/skills/shared/oo/SKILL.md). For both `oo` and `monid`, use the existing CLI on `PATH`; do not replace its wrapper or account configuration to bypass a failure. Use [Web search](../web-search/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/web-search/SKILL.md)) for web research and [Doc search](../doc-search/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/doc-search/SKILL.md)) for library documentation.
-
-Use pstack for document analysis and drafting. Use its recap, technical writing, or formal statechart workflow according to the requested output. For a complex figure that neither pstack nor Visual Explainer can produce, use the installed [Diagram Design](https://github.com/cathrynlavery/diagram-design) skill if available, otherwise consult its official repository. Match the destination theme and embed the figure in the deliverable.
+- Use the installed task skill if available.
+- For project and issue management, use [Projektor](../projektor/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/projektor/SKILL.md)).
+- For connected services and GitHub access, use the host-provided [oo skill](https://github.com/oomol-lab/oo-cli/blob/main/contrib/skills/shared/oo/SKILL.md).
+- For both `oo` and `monid`, use the existing CLI on `PATH`; do not replace its wrapper or account configuration to bypass a failure.
+- Use [Web search](../web-search/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/web-search/SKILL.md)) for web research and [Doc search](../doc-search/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/doc-search/SKILL.md)) for library documentation.
+- Use pstack for document analysis and drafting. Use its recap, technical writing, or formal statechart workflow according to the requested output.
+- For a complex figure that neither pstack nor Visual Explainer can produce, use the installed [Diagram Design](https://github.com/cathrynlavery/diagram-design) skill if available, otherwise consult its official repository. Match the destination theme and embed the figure in the deliverable.
 
 ## Repository defaults
 
 For personal scratch and `PROFILE.local.md`, use [Git excludes](../git-excludes/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-knowledge/skills/git-excludes/SKILL.md)).
-
-For new services, prefer Cloudflare Workers for TypeScript and Containers for workloads Workers cannot run. Keep one owner for SQL migration history: Atlas versions remote schemas and Alchemy applies the SQL to D1. Test that child rows survive a cascading parent-table rebuild on the deployment runner, not just a foreign-key check.
 
 ## Personal defaults
 
