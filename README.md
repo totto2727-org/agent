@@ -76,16 +76,16 @@ Developer documentation, artifact templates, documentation quality checks, and s
 
 Design alternatives, engineering reviews, parallel work, and evidence-based correction.
 
-| Skill                                                                        | Refers to                                                |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------- |
-| [architect](plugins/totto2727-engineering/skills/architect/SKILL.md)         | `arena`                                                  |
-| [arena](plugins/totto2727-engineering/skills/arena/SKILL.md)                 | `poteto-mode`                                            |
-| [blast-radius](plugins/totto2727-engineering/skills/blast-radius/SKILL.md)   | `arena`, `how`, `unslop`, `why`                          |
-| [correct](plugins/totto2727-engineering/skills/correct/SKILL.md)             | None                                                     |
-| [figure-it-out](plugins/totto2727-engineering/skills/figure-it-out/SKILL.md) | `architect`, `arena`, `poteto-mode`, `show-me-your-work` |
-| [interrogate](plugins/totto2727-engineering/skills/interrogate/SKILL.md)     | `arena`, `in-your-own-words`                             |
-| [no-comments](plugins/totto2727-engineering/skills/no-comments/SKILL.md)     | `poteto-mode`, `why`                                     |
-| [swarm](plugins/totto2727-engineering/skills/swarm/SKILL.md)                 | `poteto-mode`                                            |
+| Skill                                                                        | Refers to                                                                                                  |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [architect](plugins/totto2727-engineering/skills/architect/SKILL.md)         | `arena`                                                                                                    |
+| [arena](plugins/totto2727-engineering/skills/arena/SKILL.md)                 | `poteto-mode`                                                                                              |
+| [blast-radius](plugins/totto2727-engineering/skills/blast-radius/SKILL.md)   | `arena`, `how`, `unslop`, `why`                                                                            |
+| [correct](plugins/totto2727-engineering/skills/correct/SKILL.md)             | None                                                                                                       |
+| [figure-it-out](plugins/totto2727-engineering/skills/figure-it-out/SKILL.md) | `architect`, `arena`, `poteto-mode`, `show-me-your-work`                                                   |
+| [interrogate](plugins/totto2727-engineering/skills/interrogate/SKILL.md)     | `arena`, `in-your-own-words`                                                                               |
+| [no-comments](plugins/totto2727-engineering/skills/no-comments/SKILL.md)     | `architect`, `poteto-mode`, `principle-fix-root-causes`, `principle-redesign-from-first-principles`, `why` |
+| [swarm](plugins/totto2727-engineering/skills/swarm/SKILL.md)                 | `poteto-mode`                                                                                              |
 
 ### [totto2727-external-information](plugins/totto2727-external-information/plugin.json)
 
