@@ -9,11 +9,17 @@ import { check, messageOf } from "./run.ts";
 
 const [stage, specFile, configFile, viewFile] = process.argv.slice(2);
 
+async function loadView(file: string): Promise<Record<string, unknown>> {
+  const url = pathToFileURL(path.resolve(file)).href;
+  if (process.versions.bun || process.versions.deno) return import(url);
+
+  // Node's sync ESM evaluator can print a diagnostic for a throw even when the import catches it.
+  const bridge = `export * as view from ${JSON.stringify(url)}; await 0;`;
+  return (await import(`data:text/javascript,${encodeURIComponent(bridge)}`)).view;
+}
+
 try {
-  const view = checkView(
-    viewFile ? await import(pathToFileURL(path.resolve(viewFile)).href) : {},
-    inspect,
-  );
+  const view = checkView(viewFile ? await loadView(viewFile) : {}, inspect);
   const { files, exit } = compile(await check(specFile, configFile), view);
   const draft = path.join(stage, "draft");
   fs.mkdirSync(draft);

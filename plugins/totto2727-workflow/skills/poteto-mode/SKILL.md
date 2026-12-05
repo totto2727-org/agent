@@ -78,7 +78,7 @@ Review its diff and run the acceptance check yourself. A report from the author 
 
 ## Harness
 
-Launch new agent sessions through the [Orca guide](references/orca.md). Codex subagents and Jcode swarm can delegate within the current session when they meet the assignment's requirements. Pass the role, model, and effort through the selected route where supported. If no worker route can run, do the work in the parent where the playbook allows it, and report any independent or parallel step that did not run.
+Launch new Codex, Jcode, or Antigravity (`agy`) sessions through the [Orca guide](references/orca.md#select-an-agent). Codex subagents and Jcode swarm can delegate within the current session when they meet the assignment's requirements. Pass the role, model, and effort through the selected route where supported. If no worker route can run, do the work in the parent where the playbook allows it, and report any independent or parallel step that did not run.
 
 Use the active workspace's authorized sessions for history. If Orca cannot supply them, use an available Codex or Jcode history interface with the same scope. Read and write skills in the project's existing skill root, using `.agents/skills/` for a new shared root. Ask structured questions where supported, or give numbered options in chat. For authoring, publication, app control, and event waits, use the relevant playbook and the tools available for that surface.
 
