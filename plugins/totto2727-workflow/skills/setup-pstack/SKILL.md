@@ -11,7 +11,7 @@ Use the current harness's settings instead of writing a second pstack settings f
 
 ### 1. Detect available models
 
-Follow the [worker selection guide](../poteto-mode/SKILL.md#workers) and the [Orca adapter](../poteto-mode/references/orca.md) for the selected host. List the models and effort levels that Codex or Jcode can request there. A registered agent ID is not a model ID or proof of authentication.
+Follow the [worker selection guide](../poteto-mode/SKILL.md#workers) and the [Orca adapter](../poteto-mode/references/orca.md) for the selected host. List the models and effort levels that the selected Orca agent can request there. A registered agent ID is not a model ID or proof of authentication.
 
 ### 2. Load current state
 
