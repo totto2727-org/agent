@@ -64,9 +64,10 @@ export function* fileLines(file: string) {
   }
 }
 
-const TLC_TOOL =
-  "http:tla2tools[url=https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar,checksum=sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88]@1.7.4";
-const JAVA_TOOL = "java@temurin-25";
+// Keep in sync with the statechart-nixpkgs input in the repository's flake.nix.
+const NIXPKGS = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
+const TLC_PACKAGE = `${NIXPKGS}#tlaplus`;
+const JAVA_PACKAGE = `${NIXPKGS}#temurin-bin-25`;
 export const PINNED_FLAGS = ["-workers", "1", "-fp", "0", "-lncheck", "final"];
 const SANY_ERRORS = /^\*\*\* ?(?:Errors|Abort messages|Parse Error)/m;
 
@@ -186,22 +187,28 @@ const runToFiles = (
 async function findTlc(cwd: string) {
   const { TLA2TOOLS, JAVA } = process.env;
   if (TLA2TOOLS) return { jar: TLA2TOOLS, java: JAVA || "java" };
-  const mise = (...args: string[]) =>
-    runChild("mise", args, { cwd, env: { ...process.env, MISE_CEILING_PATHS: cwd } });
-  const where = () =>
-    Promise.all([mise("where", TLC_TOOL), mise("which", "java", "--tool", JAVA_TOOL)]);
-  let found = await where();
-  if (found.some((r) => r.status !== 0)) {
-    const r = await mise("install", JAVA_TOOL, TLC_TOOL);
-    if (r.status !== 0)
-      throw new Error(
-        `Cannot find TLC: mise install failed: ${r.error?.message ?? r.stderr.trim()}\nOr set TLA2TOOLS to the path of tla2tools.jar, and JAVA to a java binary (Java 11 or later).`,
-      );
-    found = await where();
-  }
+  const build = (installable: string) =>
+    runChild(
+      "nix",
+      [
+        "--extra-experimental-features",
+        "nix-command flakes",
+        "build",
+        "--no-link",
+        "--print-out-paths",
+        installable,
+      ],
+      { cwd, env: process.env },
+    );
+  const found = await Promise.all([build(TLC_PACKAGE), build(JAVA_PACKAGE)]);
+  const failed = found.find((r) => r.status !== 0);
+  if (failed)
+    throw new Error(
+      `Cannot find TLC: nix build failed: ${failed.error?.message ?? failed.stderr.trim()}\nInstall Nix, or set TLA2TOOLS to the path of tla2tools.jar, and JAVA to a java binary (Java 11 or later).`,
+    );
   return {
-    jar: path.join(found[0].stdout.trim(), "tla2tools.jar"),
-    java: JAVA || found[1].stdout.trim(),
+    jar: path.join(found[0].stdout.trim(), "share", "java", "tla2tools.jar"),
+    java: JAVA || path.join(found[1].stdout.trim(), "bin", "java"),
   };
 }
 
