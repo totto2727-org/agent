@@ -21,7 +21,19 @@ examples:
         reasons: Vec<Reason>,
     }
   moonbit: |
-    pub fn parse_review(input : Json) -> Review raise ParseError {
-      // Decode untrusted JSON at the boundary and return a validated Review.
-      decode_review_json(input)
+    // Packages: totto2727/model/serde, totto2727/model/garde (generated via model_gen).
+    #custom.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
+    #custom.garde
+    pub(all) struct ReviewWire {
+      #custom.garde(length(min="1"))
+      review_id : String
+      #custom.garde(length(min="1"), inner(length(min="1")))
+      reasons : Array[String]
+    }
+
+    pub fn decode_review(
+      input : Json,
+    ) -> Result[ReviewWireDecoded, @garde.Report] raise @json.JsonDecodeError {
+      let wire : ReviewWire = @json.from_json(input)
+      wire.to_decoded()
     }

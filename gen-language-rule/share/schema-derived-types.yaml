@@ -12,7 +12,16 @@ examples:
     // Derive from the generated or schema-owned wire type instead of duplicating fields.
     pub type UserSummary = generated::UserSummary;
   moonbit: |
-    // Derive or wrap the schema-owned type rather than redefining parallel record fields.
-    pub struct UserSummary {
-      inner : @schema.UserSummary
+    // With totto2727/model/serde and totto2727/model/garde, model_gen derives
+    // EndpointDecoded (with url : @garde.Url) from Endpoint instead of a parallel struct.
+    #custom.serde
+    #custom.garde
+    pub(all) struct Endpoint {
+      #custom.serde(rename="endpointUrl")
+      #custom.garde(url)
+      url : String
+    }
+
+    pub fn endpoint_url(decoded : EndpointDecoded) -> @garde.Url {
+      decoded.url
     }

@@ -16,9 +16,21 @@ Apply these MoonBit design rules when modeling domain types, validation boundari
 Decode RPC, config, and persisted data where they enter. Handle rejected input at the boundary and pass validated domain values inward. Reuse the project's runtime schema or decoder instead of maintaining a second hand-written copy. Choose unknown-field and persisted-version behavior according to the actual contract.
 
 ```moonbit
-pub fn parse_review(input : Json) -> Review raise ParseError {
-  // Decode untrusted JSON at the boundary and return a validated Review.
-  decode_review_json(input)
+// Packages: totto2727/model/serde, totto2727/model/garde (generated via model_gen).
+#custom.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
+#custom.garde
+pub(all) struct ReviewWire {
+  #custom.garde(length(min="1"))
+  review_id : String
+  #custom.garde(length(min="1"), inner(length(min="1")))
+  reasons : Array[String]
+}
+
+pub fn decode_review(
+  input : Json,
+) -> Result[ReviewWireDecoded, @garde.Report] raise @json.JsonDecodeError {
+  let wire : ReviewWire = @json.from_json(input)
+  wire.to_decoded()
 }
 ```
 
@@ -72,9 +84,18 @@ pub fn copy_file(from~ : @path.Path, to~ : @path.Path) -> Unit {
 When a protocol, schema, or generated model owns a shape, derive or project types from it. Do not maintain an independent interface or struct for the same fields.
 
 ```moonbit
-// Derive or wrap the schema-owned type rather than redefining parallel record fields.
-pub struct UserSummary {
-  inner : @schema.UserSummary
+// With totto2727/model/serde and totto2727/model/garde, model_gen derives
+// EndpointDecoded (with url : @garde.Url) from Endpoint instead of a parallel struct.
+#custom.serde
+#custom.garde
+pub(all) struct Endpoint {
+  #custom.serde(rename="endpointUrl")
+  #custom.garde(url)
+  url : String
+}
+
+pub fn endpoint_url(decoded : EndpointDecoded) -> @garde.Url {
+  decoded.url
 }
 ```
 
