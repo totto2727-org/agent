@@ -1,0 +1,9 @@
+{
+  "name": "@totto2727/gen-language-rule",
+  "private": true,
+  "scripts": {
+    "check": "moon check --deny-warn && moon run src -- check --root ..",
+    "generate": "moon run src -- generate --root ..",
+    "test": "moon test"
+  }
+}

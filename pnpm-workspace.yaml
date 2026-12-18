@@ -1,3 +1,6 @@
+packages:
+  - gen-language-rule
+
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
 allowBuilds:

@@ -32,10 +32,7 @@ jobs:
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
           moon update
-          moon -C gen-language-rule check --deny-warn
-          moon -C gen-language-rule test
-          moon -C gen-language-rule run src -- check --root ..
-          vp check
+          vp run ci
 
       - name: Test standalone skill scripts
         timeout-minutes: 5
