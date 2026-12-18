@@ -82,19 +82,6 @@ pub fn copy_file(
 }
 ```
 
-### Simplest total type
-
-Strengthen the input type only when an operation needs that guarantee. When absence is legitimate, return an optional result instead of assuming the item exists.
-
-```moonbit
-pub fn first_objection(review : Review) -> Reason? {
-  match review {
-    Approved => None
-    ChangesRequested(reasons) => Some(reasons.first())
-  }
-}
-```
-
 ### Standard format types
 
 Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
