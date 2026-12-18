@@ -1,6 +1,9 @@
 title: Named arguments and parameter objects
 body: |
-  Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+  Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+notes:
+  rust: |
+    Use the `bon` crate (`#[bon::builder]`) to generate a compile-time checked builder with optional parameters and defaults.
 examples:
   typescript: |
     type CopyFileOptions = {

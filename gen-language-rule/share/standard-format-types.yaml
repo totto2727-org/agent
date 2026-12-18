@@ -1,13 +1,29 @@
 title: Standard format types
 body: |
   Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
+notes:
+  typescript: |
+    For dates and timestamps, use Effect's `DateTime` (`DateTime.make`, `DateTime.makeZoned`, `DateTime.formatIso`) instead of raw `Date`.
+  rust: |
+    For dates and timestamps, use `jiff` (`jiff::Timestamp`, `jiff::Zoned`, `jiff::civil::Date`).
+  moonbit: |
+    For dates and times, use the official `moonbitlang/x/time` (`@time`) for standard date/time values, or `moonbitstack/moondate` (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing.
 examples:
   typescript: |
+    import { DateTime } from "effect";
+
     const endpoint = new URL("issues", baseUrl);
     endpoint.searchParams.set("limit", "20");
+    const publishedAt = DateTime.make("2026-04-01T12:00:00Z");
   rust: |
     let endpoint = base_url.join("issues")?;
     let file_path = root_dir.join("config").join("settings.toml");
+    let published_at: jiff::Timestamp = "2026-04-01T12:00:00Z".parse()?;
+    let tokyo = published_at.in_tz("Asia/Tokyo")?;
   moonbit: |
     let endpoint = base_url.resolve("issues")
     let file_path = @path.Path(root_dir).join("config").join("settings.toml")
+    // Standard date/time (moonbitlang/x/time):
+    let release_date = @time.PlainDate::from_string("2026-04-01")
+    // Embedded TZ DB or multi-format parsing (moonbitstack/moondate):
+    let published_at = @moondate.parse("2026-04-01T12:00:00Z")

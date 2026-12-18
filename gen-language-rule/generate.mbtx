@@ -29,6 +29,7 @@ struct LanguagesFile {
 struct SharedRule {
   title : String
   body : String
+  notes : Map[String, String]?
   examples : Map[String, String]
 }
 
@@ -101,6 +102,13 @@ fn load_shared_rules(
         raise GeneratorError("Shared rule \{path} has unknown language example key: \{key}")
       }
     }
+    if rule.notes is Some(notes) {
+      for key in notes.keys() {
+        guard valid_ids.contains(key) else {
+          raise GeneratorError("Shared rule \{path} has unknown language note key: \{key}")
+        }
+      }
+    }
     for lang in languages {
       match rule.examples.get(lang.id) {
         Some(example) if !trim_block(example).is_empty() => ()
@@ -159,6 +167,18 @@ fn render_skill(
     parts.push("### \{trim_block(rule.title)}")
     parts.push("")
     parts.push(trim_block(rule.body))
+    if rule.notes is Some(notes) {
+      match notes.get(lang.id) {
+        Some(note) => {
+          let text = trim_block(note)
+          if !text.is_empty() {
+            parts.push("")
+            parts.push(text)
+          }
+        }
+        None => ()
+      }
+    }
     match rule.examples.get(lang.id) {
       Some(example) => {
         let code = trim_block(example)

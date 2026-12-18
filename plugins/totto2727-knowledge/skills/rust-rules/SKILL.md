@@ -64,7 +64,9 @@ pub fn label(review: &Review) -> &'static str {
 
 ### Named arguments and parameter objects
 
-Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+
+Use the `bon` crate (`#[bon::builder]`) to generate a compile-time checked builder with optional parameters and defaults.
 
 ```rust
 use std::path::PathBuf;
@@ -84,9 +86,13 @@ pub fn copy_file(
 
 Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
 
+For dates and timestamps, use `jiff` (`jiff::Timestamp`, `jiff::Zoned`, `jiff::civil::Date`).
+
 ```rust
 let endpoint = base_url.join("issues")?;
 let file_path = root_dir.join("config").join("settings.toml");
+let published_at: jiff::Timestamp = "2026-04-01T12:00:00Z".parse()?;
+let tokyo = published_at.in_tz("Asia/Tokyo")?;
 ```
 
 ### Structured telemetry

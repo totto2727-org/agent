@@ -62,7 +62,7 @@ const label = (review: Review): string =>
 
 ### Named arguments and parameter objects
 
-Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
 
 ```ts
 type CopyFileOptions = {
@@ -81,9 +81,14 @@ const copyFile = ({ from, to, overwrite = false, mode }: CopyFileOptions): void 
 
 Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
 
+For dates and timestamps, use Effect's `DateTime` (`DateTime.make`, `DateTime.makeZoned`, `DateTime.formatIso`) instead of raw `Date`.
+
 ```ts
+import { DateTime } from "effect";
+
 const endpoint = new URL("issues", baseUrl);
 endpoint.searchParams.set("limit", "20");
+const publishedAt = DateTime.make("2026-04-01T12:00:00Z");
 ```
 
 ### Structured telemetry

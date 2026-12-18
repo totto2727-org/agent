@@ -69,7 +69,7 @@ pub fn label(review : Review) -> String {
 
 ### Named arguments and parameter objects
 
-Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
+Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
 
 ```moonbit
 pub fn copy_file(
@@ -86,9 +86,15 @@ pub fn copy_file(
 
 Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
 
+For dates and times, use the official `moonbitlang/x/time` (`@time`) for standard date/time values, or `moonbitstack/moondate` (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing.
+
 ```moonbit
 let endpoint = base_url.resolve("issues")
 let file_path = @path.Path(root_dir).join("config").join("settings.toml")
+// Standard date/time (moonbitlang/x/time):
+let release_date = @time.PlainDate::from_string("2026-04-01")
+// Embedded TZ DB or multi-format parsing (moonbitstack/moondate):
+let published_at = @moondate.parse("2026-04-01T12:00:00Z")
 ```
 
 ### Structured telemetry
@@ -126,7 +132,7 @@ Use these MoonBit packages for well-known formats instead of manipulating raw st
 
 - **File paths:** Use [`moonbitlang/core/path`](https://github.com/moonbitlang/core/tree/main/path) for `Path` values and `Path::join`. A `Path` does not establish that the file exists or stays inside an allowed directory.
 - **URLs:** Use [`moonbitstack/moonurl`](https://github.com/moonbitstack/moonurl) to parse inputs into `Url` values, resolve relative references with `Url::resolve`, and set components through the library.
-- **Dates and times:** Use [`moonbitstack/moondate`](https://github.com/moonbitstack/moondate) for typed calendar dates and timestamps via `Date::new` and the library's timestamp parser.
+- **Dates and times:** Use [`moonbitlang/x/time`](https://mooncakes.io/docs/moonbitlang/x/time) (`@time`) for standard date/time values (`PlainDate::from_string`, `PlainDate::of`). Use [`moonbitstack/moondate`](https://github.com/moonbitstack/moondate) (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing (`@moondate.parse`, `Date::new`).
 
 ### Visibility boundaries with pub versus pub(all)
 
