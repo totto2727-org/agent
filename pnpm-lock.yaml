@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@totto2727/gitignore-patterns':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@totto2727/oxlint':
         specifier: ^0.2.0
         version: 0.2.0(oxlint-tsgolint@7.0.2008)(vite-plus@1.7.0(@types/node@24.19.2)(@vitest/ui@5.1.0)(oxlint-tsgolint@7.0.2008)(typescript@6.0.3))
@@ -481,6 +484,9 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
+  '@totto2727/gitignore-patterns@0.1.0':
+    resolution: {integrity: sha512-hg8SkhlD4pDixWp3EDcsTTXkXM2KKR7H5Xl+ypqC0tced1Z7n3OG+rgBXkemOsgvYBP+TykpKztPyOrAi7ogRA==}
+
   '@totto2727/oxlint@0.2.0':
     resolution: {integrity: sha512-agfyNUvoCMFJJnxYTkdCsdrVVt6+qrGYFoOP7Tq9/C/HuLG8oiDor6XTE433bg+MCId5/9fuwBA4qHDyrNiBlQ==}
     engines: {node: '>=24'}
@@ -855,6 +861,10 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  ignore@7.0.18:
+    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
+    engines: {node: '>= 4'}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -1453,6 +1463,10 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
+  '@totto2727/gitignore-patterns@0.1.0':
+    dependencies:
+      ignore: 7.0.18
+
   '@totto2727/oxlint@0.2.0(oxlint-tsgolint@7.0.2008)(vite-plus@1.7.0(@types/node@24.19.2)(@vitest/ui@5.1.0)(oxlint-tsgolint@7.0.2008)(typescript@6.0.3))':
     dependencies:
       '@oxlint/plugins': 1.94.0
@@ -1717,6 +1731,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  ignore@7.0.18: {}
 
   js-tokens@4.0.0: {}
 
