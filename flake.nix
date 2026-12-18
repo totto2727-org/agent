@@ -37,8 +37,6 @@
           };
           packages = [
             pkgs.moonbit-bin."v0.10.22+124d61d05+738607b"
-          ]
-          ++ nixpkgs.lib.optionals (model.packages ? ${system}) [
             model.packages.${system}.model_gen
           ];
         in
