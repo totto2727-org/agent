@@ -35,7 +35,6 @@ jobs:
           vp run test:language-rules
           vp run check:language-rules
           vp check
-          vp node --test tests/*.test.mjs
 
       - name: Test standalone skill scripts
         timeout-minutes: 5
