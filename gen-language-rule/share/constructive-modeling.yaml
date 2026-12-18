@@ -1,13 +1,17 @@
 title: Constructive modeling
 body: |
   Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
-examples:
-  typescript: |
-    type NonEmptyReasons = readonly [Reason, ...Reason[]];
-  rust: |
-    use nonempty::NonEmpty;
+specific:
+  typescript:
+    example: |
+      type NonEmptyReasons = readonly [Reason, ...Reason[]];
+  rust:
+    example: |
+      use nonempty::NonEmpty;
 
-    pub type NonEmptyReasons = NonEmpty<Reason>;
-  moonbit: |
-    // Package: totto2727/x/nonempty
-    pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]
+      pub type NonEmptyReasons = NonEmpty<Reason>;
+  moonbit:
+    body: |
+      Use `totto2727/x/nonempty` (`@nonempty.NonEmpty[T]`) for non-empty sequences.
+    example: |
+      pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]

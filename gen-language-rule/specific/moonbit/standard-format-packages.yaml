@@ -1,7 +1,0 @@
-title: Standard format packages
-body: |
-  Use these MoonBit packages for well-known formats instead of manipulating raw strings:
-
-  - **File paths:** Use [`moonbitlang/core/path`](https://github.com/moonbitlang/core/tree/main/path) for `Path` values and `Path::join`. A `Path` does not establish that the file exists or stays inside an allowed directory.
-  - **URLs:** Use [`moonbitstack/moonurl`](https://github.com/moonbitstack/moonurl) to parse inputs into `Url` values, resolve relative references with `Url::resolve`, and set components through the library.
-  - **Dates and times:** Use [`moonbitlang/x/time`](https://mooncakes.io/docs/moonbitlang/x/time) (`@time`) for standard date/time values (`PlainDate::from_string`, `PlainDate::of`). Use [`moonbitstack/moondate`](https://github.com/moonbitstack/moondate) (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing (`@moondate.parse`, `Date::new`).

@@ -15,8 +15,9 @@ Apply these MoonBit design rules when modeling domain types, validation boundari
 
 Decode RPC, config, and persisted data where they enter. Handle rejected input at the boundary and pass validated domain values inward. Reuse the project's runtime schema or decoder instead of maintaining a second hand-written copy. Choose unknown-field and persisted-version behavior according to the actual contract.
 
+Use `totto2727/model/serde` and `totto2727/model/garde` (generated via `model_gen`) together with `totto2727/x/nonempty` to decode and validate wire structs at the boundary.
+
 ```moonbit
-// Packages: totto2727/model/serde, totto2727/model/garde, totto2727/x/nonempty (generated via model_gen).
 #custom.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
 #custom.garde
 pub(all) struct ReviewWire {
@@ -38,8 +39,9 @@ pub fn decode_review(
 
 Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
 
+Use `totto2727/x/nonempty` (`@nonempty.NonEmpty[T]`) for non-empty sequences.
+
 ```moonbit
-// Package: totto2727/x/nonempty
 pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]
 ```
 
@@ -86,7 +88,11 @@ pub fn copy_file(
 
 Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
 
-For dates and times, use the official `moonbitlang/x/time` (`@time`) for standard date/time values, or `moonbitstack/moondate` (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing.
+Use these MoonBit packages for well-known formats instead of manipulating raw strings:
+
+- **File paths:** Use [`moonbitlang/core/path`](https://github.com/moonbitlang/core/tree/main/path) for `Path` values and `Path::join`. A `Path` does not establish that the file exists or stays inside an allowed directory.
+- **URLs:** Use [`moonbitstack/moonurl`](https://github.com/moonbitstack/moonurl) to parse inputs into `Url` values, resolve relative references with `Url::resolve`, and set components through the library.
+- **Dates and times:** Use [`moonbitlang/x/time`](https://mooncakes.io/docs/moonbitlang/x/time) (`@time`) for standard date/time values (`PlainDate::from_string`, `PlainDate::of`). Use [`moonbitstack/moondate`](https://github.com/moonbitstack/moondate) (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing (`@moondate.parse`, `Date::new`).
 
 ```moonbit
 let endpoint = base_url.resolve("issues")
@@ -125,14 +131,6 @@ pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
 ```
 
 ## MoonBit-specific rules
-
-### Standard format packages
-
-Use these MoonBit packages for well-known formats instead of manipulating raw strings:
-
-- **File paths:** Use [`moonbitlang/core/path`](https://github.com/moonbitlang/core/tree/main/path) for `Path` values and `Path::join`. A `Path` does not establish that the file exists or stays inside an allowed directory.
-- **URLs:** Use [`moonbitstack/moonurl`](https://github.com/moonbitstack/moonurl) to parse inputs into `Url` values, resolve relative references with `Url::resolve`, and set components through the library.
-- **Dates and times:** Use [`moonbitlang/x/time`](https://mooncakes.io/docs/moonbitlang/x/time) (`@time`) for standard date/time values (`PlainDate::from_string`, `PlainDate::of`). Use [`moonbitstack/moondate`](https://github.com/moonbitstack/moondate) (`@moondate`) when you need an embedded time-zone database or multi-format layout/pattern parsing (`@moondate.parse`, `Date::new`).
 
 ### Visibility boundaries with pub versus pub(all)
 

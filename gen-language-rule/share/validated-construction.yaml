@@ -1,42 +1,44 @@
 title: Validated construction
 body: |
   Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
-notes:
-  typescript: |
-    Prefer Effect `Schema` branded types and plain decoder functions over `class` wrappers with private constructors.
-examples:
-  typescript: |
-    import { Schema } from "effect";
+specific:
+  typescript:
+    body: |
+      Prefer Effect `Schema` branded types and plain decoder functions over `class` wrappers with private constructors.
+    example: |
+      import { Schema } from "effect";
 
-    export const ReasonSchema = Schema.Trim.pipe(
-      Schema.check(Schema.isNonEmpty()),
-      Schema.brand("Reason"),
-    );
-    export type Reason = typeof ReasonSchema.Type;
+      export const ReasonSchema = Schema.Trim.pipe(
+        Schema.check(Schema.isNonEmpty()),
+        Schema.brand("Reason"),
+      );
+      export type Reason = typeof ReasonSchema.Type;
 
-    export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
-  rust: |
-    pub struct Reason(String);
+      export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
+  rust:
+    example: |
+      pub struct Reason(String);
 
-    impl Reason {
-        pub fn new(text: impl Into<String>) -> Result<Self, BlankReason> {
-            let text = text.into();
-            if text.trim().is_empty() {
-                return Err(BlankReason);
-            }
-            Ok(Self(text))
-        }
-    }
-  moonbit: |
-    pub struct Reason {
-      text : String
-    }
-
-    pub suberror BlankReason
-
-    pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
-      if text.trim().is_empty() {
-        raise BlankReason
+      impl Reason {
+          pub fn new(text: impl Into<String>) -> Result<Self, BlankReason> {
+              let text = text.into();
+              if text.trim().is_empty() {
+                  return Err(BlankReason);
+              }
+              Ok(Self(text))
+          }
       }
-      { text, }
-    }
+  moonbit:
+    example: |
+      pub struct Reason {
+        text : String
+      }
+
+      pub suberror BlankReason
+
+      pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
+        if text.trim().is_empty() {
+          raise BlankReason
+        }
+        { text, }
+      }

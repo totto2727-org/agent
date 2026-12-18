@@ -1,20 +1,23 @@
 title: Discriminated unions
 body: |
   Give each state its own payload. A success value and a failure reason should not coexist merely because both fields are optional.
-examples:
-  typescript: |
-    type Review =
-      | { readonly _tag: "Approved" }
-      | { readonly _tag: "ChangesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
-  rust: |
-    use nonempty::NonEmpty;
+specific:
+  typescript:
+    example: |
+      type Review =
+        | { readonly _tag: "Approved" }
+        | { readonly _tag: "ChangesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
+  rust:
+    example: |
+      use nonempty::NonEmpty;
 
-    pub enum Review {
-        Approved,
-        ChangesRequested { reasons: NonEmpty<Reason> },
-    }
-  moonbit: |
-    pub(all) enum Review {
-      Approved
-      ChangesRequested(@nonempty.NonEmpty[Reason])
-    }
+      pub enum Review {
+          Approved,
+          ChangesRequested { reasons: NonEmpty<Reason> },
+      }
+  moonbit:
+    example: |
+      pub(all) enum Review {
+        Approved
+        ChangesRequested(@nonempty.NonEmpty[Reason])
+      }

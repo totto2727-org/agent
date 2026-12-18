@@ -26,11 +26,17 @@ struct LanguagesFile {
 }
 
 #derive(FromJson)
+struct LanguageSection {
+  body : String?
+  example : String?
+}
+
+#derive(FromJson)
 struct SharedRule {
   title : String
   body : String
-  notes : Map[String, String]?
-  examples : Map[String, String]
+  example : String?
+  specific : Map[String, LanguageSection]?
 }
 
 #derive(FromJson)
@@ -97,25 +103,40 @@ fn load_shared_rules(
     guard !trim_block(rule.title).is_empty() && !trim_block(rule.body).is_empty() else {
       raise GeneratorError("Shared rule \{path} must have non-empty title and body")
     }
-    for key in rule.examples.keys() {
-      guard valid_ids.contains(key) else {
-        raise GeneratorError("Shared rule \{path} has unknown language example key: \{key}")
-      }
-    }
-    if rule.notes is Some(notes) {
-      for key in notes.keys() {
+    if rule.specific is Some(specific) {
+      for key in specific.keys() {
         guard valid_ids.contains(key) else {
-          raise GeneratorError("Shared rule \{path} has unknown language note key: \{key}")
+          raise GeneratorError("Shared rule \{path} has unknown language key in specific: \{key}")
         }
       }
     }
+    let has_shared_example = match rule.example {
+      Some(example) => !trim_block(example).is_empty()
+      None => false
+    }
     for lang in languages {
-      match rule.examples.get(lang.id) {
-        Some(example) if !trim_block(example).is_empty() => ()
-        _ =>
-          raise GeneratorError(
-            "Shared rule \{path} is missing a non-empty example for language: \{lang.id}",
-          )
+      let has_specific = match rule.specific {
+        Some(specific) =>
+          match specific.get(lang.id) {
+            Some(section) => {
+              let has_body = match section.body {
+                Some(body) => !trim_block(body).is_empty()
+                None => false
+              }
+              let has_example = match section.example {
+                Some(example) => !trim_block(example).is_empty()
+                None => false
+              }
+              has_body || has_example
+            }
+            None => false
+          }
+        None => false
+      }
+      guard has_shared_example || has_specific else {
+        raise GeneratorError(
+          "Shared rule \{path} is missing a shared example or specific section for language: \{lang.id}",
+        )
       }
     }
     rules.push(rule)
@@ -167,29 +188,34 @@ fn render_skill(
     parts.push("### \{trim_block(rule.title)}")
     parts.push("")
     parts.push(trim_block(rule.body))
-    if rule.notes is Some(notes) {
-      match notes.get(lang.id) {
-        Some(note) => {
-          let text = trim_block(note)
+    if rule.example is Some(example) {
+      let code = trim_block(example)
+      if !code.is_empty() {
+        parts.push("")
+        parts.push("```\{lang.code_fence}")
+        parts.push(code)
+        parts.push("```")
+      }
+    }
+    if rule.specific is Some(specific) {
+      if specific.get(lang.id) is Some(section) {
+        if section.body is Some(body) {
+          let text = trim_block(body)
           if !text.is_empty() {
             parts.push("")
             parts.push(text)
           }
         }
-        None => ()
-      }
-    }
-    match rule.examples.get(lang.id) {
-      Some(example) => {
-        let code = trim_block(example)
-        if !code.is_empty() {
-          parts.push("")
-          parts.push("```\{lang.code_fence}")
-          parts.push(code)
-          parts.push("```")
+        if section.example is Some(example) {
+          let code = trim_block(example)
+          if !code.is_empty() {
+            parts.push("")
+            parts.push("```\{lang.code_fence}")
+            parts.push(code)
+            parts.push("```")
+          }
         }
       }
-      None => ()
     }
   }
   if !specific_rules.is_empty() {

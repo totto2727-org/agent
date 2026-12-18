@@ -1,39 +1,41 @@
 title: Named arguments and parameter objects
 body: |
   Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
-notes:
-  rust: |
-    Use the `bon` crate (`#[bon::builder]`) to generate a compile-time checked builder with optional parameters and defaults.
-examples:
-  typescript: |
-    type CopyFileOptions = {
-      readonly from: Path;
-      readonly to: Path;
-      readonly overwrite?: boolean;
-      readonly mode?: number;
-    };
+specific:
+  typescript:
+    example: |
+      type CopyFileOptions = {
+        readonly from: Path;
+        readonly to: Path;
+        readonly overwrite?: boolean;
+        readonly mode?: number;
+      };
 
-    const copyFile = ({ from, to, overwrite = false, mode }: CopyFileOptions): void => {
-      // ...
-    };
-  rust: |
-    use std::path::PathBuf;
-
-    #[bon::builder]
-    pub fn copy_file(
-        from: PathBuf,
-        to: PathBuf,
-        #[builder(default)] overwrite: bool,
-        mode: Option<u32>,
-    ) -> std::io::Result<()> {
+      const copyFile = ({ from, to, overwrite = false, mode }: CopyFileOptions): void => {
         // ...
-    }
-  moonbit: |
-    pub fn copy_file(
-      from~ : @path.Path,
-      to~ : @path.Path,
-      overwrite? : Bool = false,
-      mode? : Int,
-    ) -> Unit {
-      // ...
-    }
+      };
+  rust:
+    body: |
+      Use the `bon` crate (`#[bon::builder]`) to generate a compile-time checked builder with optional parameters and defaults.
+    example: |
+      use std::path::PathBuf;
+
+      #[bon::builder]
+      pub fn copy_file(
+          from: PathBuf,
+          to: PathBuf,
+          #[builder(default)] overwrite: bool,
+          mode: Option<u32>,
+      ) -> std::io::Result<()> {
+          // ...
+      }
+  moonbit:
+    example: |
+      pub fn copy_file(
+        from~ : @path.Path,
+        to~ : @path.Path,
+        overwrite? : Bool = false,
+        mode? : Int,
+      ) -> Unit {
+        // ...
+      }
