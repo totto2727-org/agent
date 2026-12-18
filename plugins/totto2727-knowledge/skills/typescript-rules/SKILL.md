@@ -119,31 +119,3 @@ export type Reason = typeof ReasonSchema.Type;
 
 export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
 ```
-
-## TypeScript-specific rules
-
-### Checked literals and type projections
-
-Use `satisfies` for authored literals so the compiler checks the required shape without discarding literal precision. For projections of existing authoritative types, use utility types such as `Pick`, `Parameters`, or `ReturnType` instead of copying their fields. Neither `satisfies` nor utility projections validate external wire data.
-
-```ts
-const defaultHeaders = {
-  "X-Workspace-Slug": "projektor",
-} satisfies Record<string, string>;
-```
-
-### Effect Schema refinements and outcome channels
-
-When Effect Schema owns a boundary, define the invariant in the schema, derive the output type from it, and decode with the schema's decoder. Branding a string without a refinement distinguishes names but still accepts blank input; a nonempty-string check alone still accepts whitespace.
-
-Keep the Effect failure channel distinct from valid domain outcome variants. A malformed wire payload fails decoding in the error channel; a valid request for changes is a successful decode of the rejection variant.
-
-```ts
-import { Schema } from "effect";
-
-export const ReasonSchema = Schema.Trim.pipe(
-  Schema.check(Schema.isNonEmpty()),
-  Schema.brand("Reason"),
-);
-export type Reason = typeof ReasonSchema.Type;
-```

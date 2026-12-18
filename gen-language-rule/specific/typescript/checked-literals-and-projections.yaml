@@ -1,7 +1,0 @@
-title: Checked literals and type projections
-body: |
-  Use `satisfies` for authored literals so the compiler checks the required shape without discarding literal precision. For projections of existing authoritative types, use utility types such as `Pick`, `Parameters`, or `ReturnType` instead of copying their fields. Neither `satisfies` nor utility projections validate external wire data.
-example: |
-  const defaultHeaders = {
-    "X-Workspace-Slug": "projektor",
-  } satisfies Record<string, string>;
