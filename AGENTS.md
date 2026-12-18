@@ -13,6 +13,7 @@
 | ----------------------------------------- | ------------------------------------------------------------------ |
 | `nix develop --command vp run ci`         | Workspace checks (`w:check` and `w:test`), including `vp check`.   |
 | `nix develop --command vp run w:generate` | Regenerate workspace-generated artifacts (such as language rules). |
+| `nix develop --command vp run w:fix`      | Format and regenerate workspace artifacts across all packages.     |
 | `nix develop --command vp run w:check`    | Run formatting, lint, and generated-artifact drift checks.         |
 | `nix develop --command vp run w:test`     | Run workspace package tests (`gen-language-rule`).                 |
 | `git diff --check`                        | Whitespace errors in the current diff.                             |

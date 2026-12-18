@@ -31,6 +31,9 @@ export default defineConfig({
       "w:check": {
         command: "vp run -r check",
       },
+      "w:fix": {
+        command: "vp run -r fix",
+      },
       "w:generate": {
         command: "vp run -r generate",
       },
