@@ -105,18 +105,32 @@ tracing::warn!(review_id = %review_id, field = "reasons", "review rejected");
 
 ### Validated construction
 
-Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+Distinguish values with different meanings and enforce cross-field invariants (such as `start <= end` on a `DateRange`) that single-field `serde`, `garde`, or `Schema` constraints cannot express alone. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
 
 ```rust
-pub struct Reason(String);
+use jiff::civil::Date;
 
-impl Reason {
-    pub fn new(text: impl Into<String>) -> Result<Self, BlankReason> {
-        let text = text.into();
-        if text.trim().is_empty() {
-            return Err(BlankReason);
+pub struct DateRange {
+    start: Date,
+    end: Date,
+}
+
+pub struct InvalidDateRange;
+
+impl DateRange {
+    pub fn new(start: Date, end: Date) -> Result<Self, InvalidDateRange> {
+        if start > end {
+            return Err(InvalidDateRange);
         }
-        Ok(Self(text))
+        Ok(Self { start, end })
+    }
+
+    pub fn start(&self) -> Date {
+        self.start
+    }
+
+    pub fn end(&self) -> Date {
+        self.end
     }
 }
 ```

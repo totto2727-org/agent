@@ -113,20 +113,24 @@ logger.warn("review.rejected", { "review_id": review_id, "field": "reasons" })
 
 ### Validated construction
 
-Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+Distinguish values with different meanings and enforce cross-field invariants (such as `start <= end` on a `DateRange`) that single-field `serde`, `garde`, or `Schema` constraints cannot express alone. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
 
 ```moonbit
-pub struct Reason {
-  text : String
+pub struct DateRange {
+  start : @time.PlainDate
+  end : @time.PlainDate
 }
 
-pub suberror BlankReason
+pub suberror InvalidDateRange
 
-pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
-  if text.trim().is_empty() {
-    raise BlankReason
+pub fn DateRange::DateRange(
+  start : @time.PlainDate,
+  end : @time.PlainDate,
+) -> DateRange raise InvalidDateRange {
+  if start > end {
+    raise InvalidDateRange
   }
-  { text, }
+  { start, end }
 }
 ```
 

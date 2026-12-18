@@ -112,18 +112,26 @@ const logRejectedReview = (reviewId: string, field: string) =>
 
 ### Validated construction
 
-Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+Distinguish values with different meanings and enforce cross-field invariants (such as `start <= end` on a `DateRange`) that single-field `serde`, `garde`, or `Schema` constraints cannot express alone. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
 
-Prefer Effect `Schema` branded types and plain decoder functions over `class` wrappers with private constructors.
+Prefer Effect `Schema` branded types, cross-field `Schema.makeFilter` checks, and plain decoder functions over `class` wrappers with private constructors.
 
 ```ts
-import { Schema } from "effect";
+import { DateTime, Schema } from "effect";
 
-export const ReasonSchema = Schema.Trim.pipe(
-  Schema.check(Schema.isNonEmpty()),
-  Schema.brand("Reason"),
+export const DateRangeSchema = Schema.Struct({
+  start: Schema.DateTimeUtcFromString,
+  end: Schema.DateTimeUtcFromString,
+}).pipe(
+  Schema.check(
+    Schema.makeFilter(
+      ({ start, end }) =>
+        DateTime.isLessThanOrEqualTo(start, end) || "start must be on or before end",
+    ),
+  ),
+  Schema.brand("DateRange"),
 );
-export type Reason = typeof ReasonSchema.Type;
+export type DateRange = typeof DateRangeSchema.Type;
 
-export const parseReason = Schema.decodeEffect(ReasonSchema);
+export const decodeDateRange = Schema.decodeEffect(DateRangeSchema);
 ```
