@@ -28,5 +28,5 @@ See the [provider contract](https://github.com/totto2727-org/open-connector/blob
 ## References
 
 - [Attachments and review status](references/review-targets.md): read or update review targets.
-- [Workspace policy for `projektor`](references/projektor-workspace.md): PR coverage and exclusions for that workspace only.
+- [Workspace policy for `projektor`](references/projektor-workspace.md): project placement, PR coverage, exclusions, and assignment for that workspace only.
 - [Reconcile open pull requests](references/pull-request-tracking.md): audit the requested scope, reuse canonical tasks, and link both ways.
