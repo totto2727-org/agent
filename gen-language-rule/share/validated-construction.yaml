@@ -14,7 +14,7 @@ specific:
       );
       export type Reason = typeof ReasonSchema.Type;
 
-      export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
+      export const parseReason = Schema.decodeEffect(ReasonSchema);
   rust:
     example: |
       pub struct Reason(String);

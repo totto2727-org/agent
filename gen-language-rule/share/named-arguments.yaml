@@ -5,10 +5,10 @@ specific:
   typescript:
     example: |
       type CopyFileOptions = {
-        readonly from: Path;
-        readonly to: Path;
-        readonly overwrite?: boolean;
-        readonly mode?: number;
+        from: Path;
+        to: Path;
+        overwrite?: boolean;
+        mode?: number;
       };
 
       const copyFile = ({ from, to, overwrite = false, mode }: CopyFileOptions): void => {

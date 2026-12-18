@@ -9,12 +9,13 @@
 
 ### Standard tasks
 
-| Command                                                                | Scope                                                             |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `nix develop --command vp check`                                       | Formatting and validation used by CI.                             |
-| `nix develop --command moonx gen-language-rule/generate.mbtx generate` | Regenerate language rule skills from `gen-language-rule/` YAML.   |
-| `nix develop --command moonx gen-language-rule/generate.mbtx check`    | Verify generated language rule skills have no drift against YAML. |
-| `git diff --check`                                                     | Whitespace errors in the current diff.                            |
+| Command                                             | Scope                                                             |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| `nix develop --command vp check`                    | Formatting and validation used by CI.                             |
+| `nix develop --command vp run gen:language-rules`   | Regenerate language rule skills from `gen-language-rule/` YAML.   |
+| `nix develop --command vp run check:language-rules` | Verify generated language rule skills have no drift against YAML. |
+| `nix develop --command vp run test:language-rules`  | Run MoonBit unit tests for `gen-language-rule/`.                  |
+| `git diff --check`                                  | Whitespace errors in the current diff.                            |
 
 ## Architecture
 
@@ -53,7 +54,7 @@ Use `totto2727-` for each plugin name and directory. Keep cross-language princip
 Write a short description that identifies the user task. For distinct workflows, link to the relevant reference at the point of choice instead of requiring every reader to follow every procedure.
 When a plugin or a skill moves, update the README map and check its links both in the repository and in the installed flat skills directory.
 
-Language-specific rule skills (`plugins/totto2727-knowledge/skills/<lang>-rules/SKILL.md`) are generated from `gen-language-rule/` YAML sources using `moonx gen-language-rule/generate.mbtx generate`. Edit the YAML files under `gen-language-rule/` instead of editing the generated `SKILL.md` files directly, and verify with `moonx gen-language-rule/generate.mbtx check`. After a skill changes owner or references, run `node scripts/refresh-skill-map.mjs`, format `README.md`, and confirm that each installable skill is listed once.
+Language-specific rule skills (`plugins/totto2727-knowledge/skills/<lang>-rules/SKILL.md`) are generated from `gen-language-rule/` YAML sources using `vp run gen:language-rules` (`moon -C gen-language-rule run src -- generate --root ..`). Edit the YAML files under `gen-language-rule/` instead of editing the generated `SKILL.md` files directly, and verify with `vp run check:language-rules` and `vp run test:language-rules`. After a skill changes owner or references, run `node scripts/refresh-skill-map.mjs`, format `README.md`, and confirm that each installable skill is listed once.
 
 ## Task-specific documentation
 

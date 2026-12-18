@@ -32,6 +32,7 @@ jobs:
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
           moon update
+          vp run test:language-rules
           vp run check:language-rules
           vp check
           vp node --test tests/*.test.mjs

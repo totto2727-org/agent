@@ -4,7 +4,10 @@ body: |
 specific:
   typescript:
     example: |
-      type NonEmptyReasons = readonly [Reason, ...Reason[]];
+      import { Schema } from "effect";
+
+      const NonEmptyReasonsSchema = Schema.NonEmptyArray(ReasonSchema);
+      type NonEmptyReasons = typeof NonEmptyReasonsSchema.Type;
   rust:
     example: |
       use nonempty::NonEmpty;

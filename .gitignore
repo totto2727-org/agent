@@ -1,3 +1,4 @@
 _build/
 .mooncakes/
 node_modules/
+*.generated.mbt

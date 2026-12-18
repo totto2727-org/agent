@@ -4,9 +4,14 @@ body: |
 specific:
   typescript:
     example: |
-      type Review =
-        | { readonly _tag: "Approved" }
-        | { readonly _tag: "ChangesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
+      import { Data } from "effect";
+
+      type Review = Data.TaggedEnum<{
+        Approved: {};
+        ChangesRequested: { reasons: NonEmptyReasons };
+      }>;
+
+      const { Approved, ChangesRequested } = Data.taggedEnum<Review>();
   rust:
     example: |
       use nonempty::NonEmpty;
