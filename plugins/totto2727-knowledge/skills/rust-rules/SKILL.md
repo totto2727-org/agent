@@ -80,15 +80,6 @@ pub fn copy_file(
 }
 ```
 
-### Schema-derived types
-
-When a protocol, schema, or generated model owns a shape, derive or project types from it. Do not maintain an independent interface or struct for the same fields.
-
-```rust
-// Derive from the generated or schema-owned wire type instead of duplicating fields.
-pub type UserSummary = generated::UserSummary;
-```
-
 ### Simplest total type
 
 Strengthen the input type only when an operation needs that guarantee. When absence is legitimate, return an optional result instead of assuming the item exists.

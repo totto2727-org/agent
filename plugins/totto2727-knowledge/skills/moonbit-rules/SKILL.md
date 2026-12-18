@@ -82,26 +82,6 @@ pub fn copy_file(
 }
 ```
 
-### Schema-derived types
-
-When a protocol, schema, or generated model owns a shape, derive or project types from it. Do not maintain an independent interface or struct for the same fields.
-
-```moonbit
-// With totto2727/model/serde and totto2727/model/garde, model_gen derives
-// EndpointDecoded (with url : @garde.Url) from Endpoint instead of a parallel struct.
-#custom.serde
-#custom.garde
-pub(all) struct Endpoint {
-  #custom.serde(rename="endpointUrl")
-  #custom.garde(url)
-  url : String
-}
-
-pub fn endpoint_url(decoded : EndpointDecoded) -> @garde.Url {
-  decoded.url
-}
-```
-
 ### Simplest total type
 
 Strengthen the input type only when an operation needs that guarantee. When absence is legitimate, return an optional result instead of assuming the item exists.

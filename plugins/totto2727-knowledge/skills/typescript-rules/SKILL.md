@@ -77,18 +77,6 @@ const copyFile = ({ from, to, overwrite = false, mode }: CopyFileOptions): void 
 };
 ```
 
-### Schema-derived types
-
-When a protocol, schema, or generated model owns a shape, derive or project types from it. Do not maintain an independent interface or struct for the same fields.
-
-```ts
-import { Schema } from "effect";
-
-const UserSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
-type User = typeof UserSchema.Type;
-type UserSummary = Pick<User, "id">;
-```
-
 ### Simplest total type
 
 Strengthen the input type only when an operation needs that guarantee. When absence is legitimate, return an optional result instead of assuming the item exists.
