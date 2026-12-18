@@ -4,18 +4,18 @@ body: |
 examples:
   typescript: |
     const firstObjection = (review: Review): Reason | undefined =>
-      review.kind === "changesRequested" ? review.reasons[0] : undefined;
+      review._tag === "ChangesRequested" ? review.reasons[0] : undefined;
   rust: |
     pub fn first_objection(review: &Review) -> Option<&Reason> {
         match review {
             Review::Approved => None,
-            Review::ChangesRequested { first, .. } => Some(first),
+            Review::ChangesRequested { reasons } => Some(reasons.first()),
         }
     }
   moonbit: |
     pub fn first_objection(review : Review) -> Reason? {
       match review {
         Approved => None
-        ChangesRequested(first, _) => Some(first)
+        ChangesRequested(reasons) => Some(reasons.first())
       }
     }

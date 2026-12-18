@@ -2,7 +2,7 @@ title: Visibility boundaries with pub versus pub(all)
 body: |
   Use `pub struct` (not `pub(all)`) with a fallible constructor (`Type::Type(...) raise ...`) for invariant-carrying types so external packages cannot construct raw record literals. Test the package boundary from an external `_test.mbt` package, because code inside the defining package has field access.
 
-  Reserve `pub(all)` for enums or structs whose payloads already consist of validated types (such as `ChangesRequested(Reason, Array[Reason])`), so direct construction still enforces every invariant.
+  Reserve `pub(all)` for enums or structs whose payloads already consist of validated types (such as `ChangesRequested(@non_empty.NonEmpty[Reason])`), so direct construction still enforces every invariant.
 example: |
   pub struct Reason {
     text : String
@@ -19,5 +19,5 @@ example: |
 
   pub(all) enum Review {
     Approved
-    ChangesRequested(Reason, Array[Reason])
+    ChangesRequested(@non_empty.NonEmpty[Reason])
   }

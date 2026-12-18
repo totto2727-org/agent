@@ -5,12 +5,9 @@ examples:
   typescript: |
     type NonEmptyReasons = readonly [Reason, ...Reason[]];
   rust: |
-    pub struct NonEmptyReasons {
-        pub first: Reason,
-        pub rest: Vec<Reason>,
-    }
+    use nonempty::NonEmpty;
+
+    pub type NonEmptyReasons = NonEmpty<Reason>;
   moonbit: |
-    pub(all) struct NonEmptyReasons {
-      first : Reason
-      rest : Array[Reason]
-    }
+    // Package: totto2727/x/non_empty
+    pub type NonEmptyReasons = @non_empty.NonEmpty[Reason]

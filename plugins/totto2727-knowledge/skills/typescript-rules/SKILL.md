@@ -40,8 +40,8 @@ Give each state its own payload. A success value and a failure reason should not
 
 ```ts
 type Review =
-  | { readonly kind: "approved" }
-  | { readonly kind: "changesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
+  | { readonly _tag: "Approved" }
+  | { readonly _tag: "ChangesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
 ```
 
 ### Exhaustive variant matching
@@ -49,20 +49,15 @@ type Review =
 A new variant should expose every decision site that needs updating. Match closed domain variants explicitly and avoid catch-all arms (`_` or `default`) that silently assign future cases an existing meaning.
 
 ```ts
-const assertNever = (value: never): never => {
-  throw new Error(`Unhandled variant: ${String(value)}`);
-};
+import { Match } from "effect";
 
-const label = (review: Review): string => {
-  switch (review.kind) {
-    case "approved":
-      return "approved";
-    case "changesRequested":
-      return "changes requested";
-    default:
-      return assertNever(review);
-  }
-};
+const label = (review: Review): string =>
+  Match.value(review).pipe(
+    Match.tagsExhaustive({
+      Approved: () => "approved",
+      ChangesRequested: () => "changes requested",
+    }),
+  );
 ```
 
 ### Distinguishable swappable arguments
@@ -94,7 +89,7 @@ Strengthen the input type only when an operation needs that guarantee. When abse
 
 ```ts
 const firstObjection = (review: Review): Reason | undefined =>
-  review.kind === "changesRequested" ? review.reasons[0] : undefined;
+  review._tag === "ChangesRequested" ? review.reasons[0] : undefined;
 ```
 
 ### Standard format types

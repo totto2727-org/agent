@@ -4,15 +4,17 @@ body: |
 examples:
   typescript: |
     type Review =
-      | { readonly kind: "approved" }
-      | { readonly kind: "changesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
+      | { readonly _tag: "Approved" }
+      | { readonly _tag: "ChangesRequested"; readonly reasons: readonly [Reason, ...Reason[]] };
   rust: |
+    use nonempty::NonEmpty;
+
     pub enum Review {
         Approved,
-        ChangesRequested { first: Reason, rest: Vec<Reason> },
+        ChangesRequested { reasons: NonEmpty<Reason> },
     }
   moonbit: |
     pub(all) enum Review {
       Approved
-      ChangesRequested(Reason, Array[Reason])
+      ChangesRequested(@non_empty.NonEmpty[Reason])
     }

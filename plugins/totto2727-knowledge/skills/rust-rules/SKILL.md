@@ -31,10 +31,9 @@ struct ReviewWire {
 Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
 
 ```rust
-pub struct NonEmptyReasons {
-    pub first: Reason,
-    pub rest: Vec<Reason>,
-}
+use nonempty::NonEmpty;
+
+pub type NonEmptyReasons = NonEmpty<Reason>;
 ```
 
 ### Discriminated unions
@@ -42,9 +41,11 @@ pub struct NonEmptyReasons {
 Give each state its own payload. A success value and a failure reason should not coexist merely because both fields are optional.
 
 ```rust
+use nonempty::NonEmpty;
+
 pub enum Review {
     Approved,
-    ChangesRequested { first: Reason, rest: Vec<Reason> },
+    ChangesRequested { reasons: NonEmpty<Reason> },
 }
 ```
 
@@ -91,7 +92,7 @@ Strengthen the input type only when an operation needs that guarantee. When abse
 pub fn first_objection(review: &Review) -> Option<&Reason> {
     match review {
         Review::Approved => None,
-        Review::ChangesRequested { first, .. } => Some(first),
+        Review::ChangesRequested { reasons } => Some(reasons.first()),
     }
 }
 ```
