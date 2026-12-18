@@ -1,5 +1,5 @@
 ---
-name: audit-english-docs
+name: technical-writing
 description: >-
   Write and audit English developer documentation against ASD-STE100 Issue 9 using organization style conventions, local checks, and optional semantic review.
 compatibility: Node.js 22 or later. Semantic evaluation additionally requires Vite+ to install the skill's locked Effect dependency, curl, and the configured Cloudflare environment from cloudflare-ai.

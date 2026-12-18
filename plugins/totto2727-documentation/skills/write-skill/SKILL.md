@@ -5,7 +5,7 @@ description: Write or review an Agent Skill's SKILL.md, including its activation
 
 # Write an Agent Skill
 
-Use [audit-english-docs](../audit-english-docs/SKILL.md) as the baseline for writing and review. Apply its prose guidance to instructions, not to the spelling or syntax of required metadata.
+Use [technical-writing](../technical-writing/SKILL.md) as the baseline for writing and review. Apply its prose guidance to instructions, not to the spelling or syntax of required metadata.
 
 ## Rules
 

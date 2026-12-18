@@ -1,7 +1,7 @@
 import preset from "@totto2727/oxlint/preset/application";
 import { defineConfig } from "vite-plus";
 
-const auditScripts = "plugins/totto2727-documentation/skills/audit-english-docs/scripts";
+const auditScripts = "plugins/totto2727-documentation/skills/technical-writing/scripts";
 const standaloneScripts = [`${auditScripts}/**`];
 
 // oxlint-disable-next-line import/no-default-export -- Vite loads the default configuration export.

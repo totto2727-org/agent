@@ -5,7 +5,7 @@ description: Write or review README.md or an executable MoonBit README.mbt.md th
 
 # Write a README
 
-Use [audit-english-docs](../audit-english-docs/SKILL.md) for the English writing baseline and review. This format applies to consumer entry points, not directory indexes.
+Use [technical-writing](../technical-writing/SKILL.md) for the English writing baseline and review. This format applies to consumer entry points, not directory indexes.
 
 ## Rules
 

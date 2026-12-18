@@ -42,5 +42,5 @@ jobs:
         shell: bash
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
-          vp -C plugins/totto2727-documentation/skills/audit-english-docs install --prod --frozen-lockfile
-          vp test run plugins/totto2727-documentation/skills/audit-english-docs/scripts
+          vp -C plugins/totto2727-documentation/skills/technical-writing install --prod --frozen-lockfile
+          vp test run plugins/totto2727-documentation/skills/technical-writing/scripts

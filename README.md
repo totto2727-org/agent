@@ -4,7 +4,7 @@ Choose a plugin for the task you are doing. Each [Agent Plugins 1.0.0](https://a
 
 ## Choose a plugin
 
-- **Write or review documentation:** use `totto2727-documentation` (`write-readme`, `write-agents-md`, `write-adr`, `write-skill`, `audit-english-docs`, and `visual-explainer-ja`).
+- **Write or review documentation:** use `totto2727-documentation` (`write-readme`, `write-agents-md`, `write-adr`, `write-skill`, `technical-writing`, and `visual-explainer-ja`).
 - **Apply language design rules or configure a task runner:** use `totto2727-knowledge` (`typescript-rules`, `rust-rules`, `moonbit-rules`, and `task-runner`).
 - **Use connected services or research a source:** use `totto2727-external-information` (`cloudflare-ai`, `decision-model`, `doc-search`, `projektor`, and `web-search`).
 - **Manage the skill collection:** use `totto2727-tools` (`totto2727-setup`).
@@ -45,12 +45,12 @@ Developer documentation, artifact templates, documentation quality checks, and s
 
 | Skill                                                                                      | Refers to                                                                                        |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| [audit-english-docs](plugins/totto2727-documentation/skills/audit-english-docs/SKILL.md)   | `cloudflare-ai`, `decision-model`, `write-adr`, `write-agents-md`, `write-readme`, `write-skill` |
+| [technical-writing](plugins/totto2727-documentation/skills/technical-writing/SKILL.md)     | `cloudflare-ai`, `decision-model`, `write-adr`, `write-agents-md`, `write-readme`, `write-skill` |
 | [visual-explainer-ja](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) | None                                                                                             |
-| [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md)                     | `audit-english-docs`                                                                             |
-| [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md)         | `audit-english-docs`                                                                             |
-| [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md)               | `audit-english-docs`                                                                             |
-| [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md)                 | `audit-english-docs`                                                                             |
+| [write-adr](plugins/totto2727-documentation/skills/write-adr/SKILL.md)                     | `technical-writing`                                                                              |
+| [write-agents-md](plugins/totto2727-documentation/skills/write-agents-md/SKILL.md)         | `technical-writing`                                                                              |
+| [write-readme](plugins/totto2727-documentation/skills/write-readme/SKILL.md)               | `technical-writing`                                                                              |
+| [write-skill](plugins/totto2727-documentation/skills/write-skill/SKILL.md)                 | `technical-writing`                                                                              |
 
 ### [totto2727-external-information](plugins/totto2727-external-information/plugin.json)
 
