@@ -3,6 +3,11 @@
 This policy serves agents that maintain tasks in the workspace with slug `projektor` for this user's continuing Projektor operations.
 It does not set assignees or operating policy for other Projektor workspaces.
 
+## Project creation and placement
+
+Create one Projektor project per repository by default.
+Place issues that span multiple repositories, or that do not yet have a repository, in the `totto2727` project (key `TOTTO2727`).
+
 ## Open-PR coverage
 
 Keep at least one corresponding active tracking task for every open PR in the user's requested repository scope, after applying the exclusion below.
