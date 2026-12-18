@@ -62,16 +62,23 @@ pub fn label(review: &Review) -> &'static str {
 }
 ```
 
-### Distinguishable swappable arguments
+### Named arguments and parameter objects
 
-Make swappable arguments distinguishable at the call site using labelled arguments, an options record, or distinct domain types. Keep positional calls only when the order is already obvious or a measured hot path warrants them.
+Up to two parameters may stay positional (use named arguments or an options object when you want order-independent calls or the two arguments are easily swapped). For three or more parameters, use named arguments, an options object, or a parameter struct so call sites stay explicit; represent optional parameters with default values, optional fields, or a builder (such as `bon` in Rust). Keep positional calls only when a measured hot path warrants them.
 
 ```rust
-pub struct SourcePath(std::path::PathBuf);
-pub struct TargetPath(std::path::PathBuf);
+use std::path::PathBuf;
 
-pub fn copy_file(source: &SourcePath, target: &TargetPath) -> std::io::Result<()> {
-    std::fs::copy(&source.0, &target.0).map(|_| ())
+#[derive(bon::Builder)]
+pub struct CopyFileOptions {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    #[builder(default)]
+    pub overwrite: bool,
+}
+
+pub fn copy_file(options: CopyFileOptions) -> std::io::Result<()> {
+    // ...
 }
 ```
 

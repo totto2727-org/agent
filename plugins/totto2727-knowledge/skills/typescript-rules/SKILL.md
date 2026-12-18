@@ -60,13 +60,18 @@ const label = (review: Review): string =>
   );
 ```
 
-### Distinguishable swappable arguments
+### Named arguments and parameter objects
 
-Make swappable arguments distinguishable at the call site using labelled arguments, an options record, or distinct domain types. Keep positional calls only when the order is already obvious or a measured hot path warrants them.
+Up to two parameters may stay positional (use named arguments or an options object when you want order-independent calls or the two arguments are easily swapped). For three or more parameters, use named arguments, an options object, or a parameter struct so call sites stay explicit; represent optional parameters with default values, optional fields, or a builder (such as `bon` in Rust). Keep positional calls only when a measured hot path warrants them.
 
 ```ts
-type CopyRange = { readonly from: Path; readonly to: Path };
-const copyFile = ({ from, to }: CopyRange): void => {
+type CopyFileOptions = {
+  readonly from: Path;
+  readonly to: Path;
+  readonly overwrite?: boolean;
+};
+
+const copyFile = ({ from, to, overwrite = false }: CopyFileOptions): void => {
   // ...
 };
 ```
