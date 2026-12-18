@@ -20,7 +20,7 @@ import { Schema } from "effect";
 
 const ReviewPayload = Schema.Struct({
   reviewId: Schema.String,
-  reasons: Schema.NonEmptyArray(Schema.String.pipe(Schema.trimmed(), Schema.nonEmptyString())),
+  reasons: Schema.NonEmptyArray(Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()))),
 });
 
 const decodeReview = Schema.decodeUnknownEffect(ReviewPayload);
@@ -106,17 +106,18 @@ const logRejectedReview = (reviewId: string, field: string) =>
 
 Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
 
+Prefer Effect `Schema` branded types and plain decoder functions over `class` wrappers with private constructors.
+
 ```ts
-export class Reason {
-  readonly text: string;
-  private constructor(text: string) {
-    this.text = text;
-  }
-  static parse(text: string): Reason | undefined {
-    const trimmed = text.trim();
-    return trimmed.length > 0 ? new Reason(trimmed) : undefined;
-  }
-}
+import { Schema } from "effect";
+
+export const ReasonSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isNonEmpty()),
+  Schema.brand("Reason"),
+);
+export type Reason = typeof ReasonSchema.Type;
+
+export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
 ```
 
 ## TypeScript-specific rules
@@ -140,9 +141,8 @@ Keep the Effect failure channel distinct from valid domain outcome variants. A m
 ```ts
 import { Schema } from "effect";
 
-export const ReasonSchema = Schema.String.pipe(
-  Schema.trimmed(),
-  Schema.nonEmptyString(),
+export const ReasonSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isNonEmpty()),
   Schema.brand("Reason"),
 );
 export type Reason = typeof ReasonSchema.Type;

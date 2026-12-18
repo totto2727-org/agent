@@ -1,18 +1,20 @@
 title: Validated construction
 body: |
   Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+notes:
+  typescript: |
+    Prefer Effect `Schema` branded types and plain decoder functions over `class` wrappers with private constructors.
 examples:
   typescript: |
-    export class Reason {
-      readonly text: string;
-      private constructor(text: string) {
-        this.text = text;
-      }
-      static parse(text: string): Reason | undefined {
-        const trimmed = text.trim();
-        return trimmed.length > 0 ? new Reason(trimmed) : undefined;
-      }
-    }
+    import { Schema } from "effect";
+
+    export const ReasonSchema = Schema.Trim.pipe(
+      Schema.check(Schema.isNonEmpty()),
+      Schema.brand("Reason"),
+    );
+    export type Reason = typeof ReasonSchema.Type;
+
+    export const parseReason = Schema.decodeUnknownOption(ReasonSchema);
   rust: |
     pub struct Reason(String);
 

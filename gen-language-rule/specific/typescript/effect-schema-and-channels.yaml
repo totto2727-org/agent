@@ -6,9 +6,8 @@ body: |
 example: |
   import { Schema } from "effect";
 
-  export const ReasonSchema = Schema.String.pipe(
-    Schema.trimmed(),
-    Schema.nonEmptyString(),
+  export const ReasonSchema = Schema.Trim.pipe(
+    Schema.check(Schema.isNonEmpty()),
     Schema.brand("Reason"),
   );
   export type Reason = typeof ReasonSchema.Type;

@@ -7,7 +7,7 @@ examples:
 
     const ReviewPayload = Schema.Struct({
       reviewId: Schema.String,
-      reasons: Schema.NonEmptyArray(Schema.String.pipe(Schema.trimmed(), Schema.nonEmptyString())),
+      reasons: Schema.NonEmptyArray(Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()))),
     });
 
     const decodeReview = Schema.decodeUnknownEffect(ReviewPayload);
