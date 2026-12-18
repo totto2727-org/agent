@@ -1,0 +1,14 @@
+title: Effect Schema refinements and outcome channels
+body: |
+  When Effect Schema owns a boundary, define the invariant in the schema, derive the output type from it, and decode with the schema's decoder. Branding a string without a refinement distinguishes names but still accepts blank input; a nonempty-string check alone still accepts whitespace.
+
+  Keep the Effect failure channel distinct from valid domain outcome variants. A malformed wire payload fails decoding in the error channel; a valid request for changes is a successful decode of the rejection variant.
+example: |
+  import { Schema } from "effect";
+
+  export const ReasonSchema = Schema.String.pipe(
+    Schema.trimmed(),
+    Schema.nonEmptyString(),
+    Schema.brand("Reason"),
+  );
+  export type Reason = typeof ReasonSchema.Type;

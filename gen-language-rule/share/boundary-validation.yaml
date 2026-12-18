@@ -1,0 +1,27 @@
+title: Boundary validation
+body: |
+  Decode RPC, config, and persisted data where they enter. Handle rejected input at the boundary and pass validated domain values inward. Reuse the project's runtime schema or decoder instead of maintaining a second hand-written copy. Choose unknown-field and persisted-version behavior according to the actual contract.
+examples:
+  typescript: |
+    import { Schema } from "effect";
+
+    const ReviewPayload = Schema.Struct({
+      reviewId: Schema.String,
+      reasons: Schema.NonEmptyArray(Schema.String.pipe(Schema.trimmed(), Schema.nonEmptyString())),
+    });
+
+    const decodeReview = Schema.decodeUnknownEffect(ReviewPayload);
+  rust: |
+    use serde::Deserialize;
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ReviewWire {
+        review_id: String,
+        reasons: Vec<Reason>,
+    }
+  moonbit: |
+    pub fn parse_review(input : Json) -> Review raise ParseError {
+      // Decode untrusted JSON at the boundary and return a validated Review.
+      decode_review_json(input)
+    }

@@ -1,0 +1,13 @@
+title: Standard format types
+body: |
+  Use a standard-library or established library parser and value type for URLs, file paths, dates, and other well-known formats instead of reimplementing format validation. Parse raw strings and numbers at input boundaries, pass the typed value through internal APIs and state, and serialize only at output boundaries. Validate identifier-specific constraints in a domain type's constructor rather than at each use site. Build and compare URLs and file paths with typed component, resolution, or join APIs rather than concatenating or splitting strings on slashes.
+examples:
+  typescript: |
+    const endpoint = new URL("issues", baseUrl);
+    endpoint.searchParams.set("limit", "20");
+  rust: |
+    let endpoint = base_url.join("issues")?;
+    let file_path = root_dir.join("config").join("settings.toml");
+  moonbit: |
+    let endpoint = base_url.resolve("issues")
+    let file_path = @path.Path(root_dir).join("config").join("settings.toml")

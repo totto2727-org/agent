@@ -1,0 +1,33 @@
+title: Exhaustive variant matching
+body: |
+  A new variant should expose every decision site that needs updating. Match closed domain variants explicitly and avoid catch-all arms (`_` or `default`) that silently assign future cases an existing meaning.
+examples:
+  typescript: |
+    const assertNever = (value: never): never => {
+      throw new Error(`Unhandled variant: ${String(value)}`);
+    };
+
+    const label = (review: Review): string => {
+      switch (review.kind) {
+        case "approved":
+          return "approved";
+        case "changesRequested":
+          return "changes requested";
+        default:
+          return assertNever(review);
+      }
+    };
+  rust: |
+    pub fn label(review: &Review) -> &'static str {
+        match review {
+            Review::Approved => "approved",
+            Review::ChangesRequested { .. } => "changes requested",
+        }
+    }
+  moonbit: |
+    pub fn label(review : Review) -> String {
+      match review {
+        Approved => "approved"
+        ChangesRequested(_, _) => "changes requested"
+      }
+    }

@@ -2,6 +2,10 @@
   "name": "@totto2727/agent",
   "private": true,
   "type": "module",
+  "scripts": {
+    "gen:language-rules": "moonx gen-language-rule/generate.mbtx generate",
+    "check:language-rules": "moonx gen-language-rule/generate.mbtx check"
+  },
   "devDependencies": {
     "@totto2727/oxlint": "^0.2.0",
     "@types/node": "^24.19.2",

@@ -31,27 +31,15 @@ jobs:
         shell: bash
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
+          moon update
+          vp run check:language-rules
           vp check
           vp node --test tests/*.test.mjs
 
       - name: Test standalone skill scripts
-        # Running the full TLC corpus on the hosted runner takes about eight minutes.
-        timeout-minutes: 12
+        timeout-minutes: 5
         shell: bash
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
           vp -C plugins/totto2727-documentation/skills/audit-english-docs install --prod --frozen-lockfile
           vp test run plugins/totto2727-documentation/skills/audit-english-docs/scripts
-          vp exec bun test plugins/totto2727-workflow/skills/poteto-mode/scripts/watch-pr
-          # The dev shell sets TLA2TOOLS and JAVA to the TLC and Java pinned for the statechart runner.
-          "$JAVA" -version
-          statechart_tests=plugins/totto2727-verification/skills/statechart/scripts/test
-          # The CLI signal tests observe a child process during a short write window.
-          vp node --disable-warning=ExperimentalWarning --test "$statechart_tests/cli.test.ts"
-          files=()
-          for file in "$statechart_tests"/*.test.ts; do
-            if [[ "$file" != "$statechart_tests/cli.test.ts" ]]; then
-              files+=("$file")
-            fi
-          done
-          vp node --disable-warning=ExperimentalWarning --test "${files[@]}"

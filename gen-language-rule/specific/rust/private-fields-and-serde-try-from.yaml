@@ -1,0 +1,20 @@
+title: Private fields and Serde TryFrom
+body: |
+  Keep the inner field of a validated newtype (such as `pub struct Reason(String)`) private and expose a fallible constructor (`Reason::new` or `TryFrom<String>`). A `type` alias does not distinguish two string IDs, and a `pub` tuple field or public struct field lets callers bypass validation. When using Serde, route deserialization through `#[serde(try_from = "...")]` rather than unchecked field assignment.
+example: |
+  use serde::Deserialize;
+
+  #[derive(Debug, Clone, Deserialize)]
+  #[serde(try_from = "String")]
+  pub struct Reason(String);
+
+  impl TryFrom<String> for Reason {
+      type Error = BlankReason;
+
+      fn try_from(value: String) -> Result<Self, Self::Error> {
+          if value.trim().is_empty() {
+              return Err(BlankReason);
+          }
+          Ok(Self(value))
+      }
+  }

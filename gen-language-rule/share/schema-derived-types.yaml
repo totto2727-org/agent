@@ -1,0 +1,18 @@
+title: Schema-derived types
+body: |
+  When a protocol, schema, or generated model owns a shape, derive or project types from it. Do not maintain an independent interface or struct for the same fields.
+examples:
+  typescript: |
+    import { Schema } from "effect";
+
+    const UserSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+    type User = typeof UserSchema.Type;
+    type UserSummary = Pick<User, "id">;
+  rust: |
+    // Derive from the generated or schema-owned wire type instead of duplicating fields.
+    pub type UserSummary = generated::UserSummary;
+  moonbit: |
+    // Derive or wrap the schema-owned type rather than redefining parallel record fields.
+    pub struct UserSummary {
+      inner : @schema.UserSummary
+    }

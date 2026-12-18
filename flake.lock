@@ -1,5 +1,27 @@
 {
   "nodes": {
+    "moonbit-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": "treefmt-nix"
+      },
+      "locked": {
+        "lastModified": 1795168223,
+        "narHash": "sha256-+Q5gvGC2PAURDgBsJRAHaAGprrJ6g9aAzi1MsgFO/+c=",
+        "owner": "moonbit-community",
+        "repo": "moonbit-overlay",
+        "rev": "85573a36872d7fa6f8753ea0da7bdbe056d6301f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "moonbit-community",
+        "repo": "moonbit-overlay",
+        "rev": "85573a36872d7fa6f8753ea0da7bdbe056d6301f",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795234589,
@@ -16,23 +38,28 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs",
-        "statechart-nixpkgs": "statechart-nixpkgs"
+        "moonbit-overlay": "moonbit-overlay",
+        "nixpkgs": "nixpkgs"
       }
     },
-    "statechart-nixpkgs": {
+    "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "moonbit-overlay",
+          "nixpkgs"
+        ]
+      },
       "locked": {
-        "lastModified": 1795234589,
-        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "lastModified": 1791885023,
+        "narHash": "sha256-C3alQ2MEt0zVrUSho5NUDo3jmhbff72++bfwoqT9Omo=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "0d6d739a833ba9a9c93034862e4a7b061a062a1c",
         "type": "github"
       },
       "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
         "type": "github"
       }
     }

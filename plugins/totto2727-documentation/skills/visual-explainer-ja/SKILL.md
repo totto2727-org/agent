@@ -6,13 +6,9 @@ compatibility: Requires the visual-explainer skill and its HTML renderer.
 
 # Visual Explainer in Japanese
 
-## Draft with pstack
+## Draft content
 
-Reuse an existing draft if available. Otherwise, choose the pstack skill that fits the content:
-
-- Session recap: [ketchup](../ketchup/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-communication/skills/ketchup/SKILL.md)).
-- Technical report, review, plan, or comparison: [technical-writing](../technical-writing/SKILL.md).
-- State diagram backed by a TLA+ model: [statechart](../statechart/SKILL.md) ([source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-verification/skills/statechart/SKILL.md)).
+Reuse an existing draft if available. Keep the draft's conclusion, evidence, sources, and caveats intact when moving into the Japanese HTML layout.
 
 ## Finish the HTML report
 

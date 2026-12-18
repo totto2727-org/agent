@@ -13,7 +13,7 @@ description: Set up the totto2727 agent collection for a task by selecting its p
 For example, set up a Japanese technical HTML report by selecting `totto2727-documentation` and its required renderer:
 
 ```bash
-vpx skills add totto2727-org/agent --full-depth --skill visual-explainer-ja technical-writing --agent universal --yes
+vpx skills add totto2727-org/agent --full-depth --skill visual-explainer-ja audit-english-docs --agent universal --yes
 vpx skills add nicobailon/visual-explainer --full-depth --skill visual-explainer --agent universal --yes
 ```
 

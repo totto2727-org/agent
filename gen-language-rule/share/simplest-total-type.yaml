@@ -1,0 +1,21 @@
+title: Simplest total type
+body: |
+  Strengthen the input type only when an operation needs that guarantee. When absence is legitimate, return an optional result instead of assuming the item exists.
+examples:
+  typescript: |
+    const firstObjection = (review: Review): Reason | undefined =>
+      review.kind === "changesRequested" ? review.reasons[0] : undefined;
+  rust: |
+    pub fn first_objection(review: &Review) -> Option<&Reason> {
+        match review {
+            Review::Approved => None,
+            Review::ChangesRequested { first, .. } => Some(first),
+        }
+    }
+  moonbit: |
+    pub fn first_objection(review : Review) -> Reason? {
+      match review {
+        Approved => None
+        ChangesRequested(first, _) => Some(first)
+      }
+    }

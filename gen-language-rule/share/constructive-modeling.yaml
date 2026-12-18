@@ -1,0 +1,16 @@
+title: Constructive modeling
+body: |
+  Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
+examples:
+  typescript: |
+    type NonEmptyReasons = readonly [Reason, ...Reason[]];
+  rust: |
+    pub struct NonEmptyReasons {
+        pub first: Reason,
+        pub rest: Vec<Reason>,
+    }
+  moonbit: |
+    pub(all) struct NonEmptyReasons {
+      first : Reason
+      rest : Array[Reason]
+    }

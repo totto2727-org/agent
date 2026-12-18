@@ -1,13 +1,26 @@
 ---
 name: audit-english-docs
 description: >-
-  Audit English developer documentation against ASD-STE100 using local checks and optional semantic review.
+  Write and audit English developer documentation against ASD-STE100 Issue 9 using organization style conventions, local checks, and optional semantic review.
 compatibility: Node.js 22 or later. Semantic evaluation additionally requires Vite+ to install the skill's locked Effect dependency, curl, and the configured Cloudflare environment from cloudflare-ai.
 ---
 
 # Documentation Quality
 
-Use the [controlled-English writing rules](../technical-writing/SKILL.md#make-statements-load-one-at-a-time-ste-rules) when auditing English prose.
+Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose.
+
+## Organization writing baseline
+
+Apply these conventions when drafting or revising English documentation:
+
+- Keep one instruction per sentence, and one thought per sentence in descriptive prose.
+- Split instructions longer than about 20 words and other sentences longer than about 25 words.
+- Put the warning or condition before the step it guards, keep articles (`the`, `a`), give each word one meaning, write procedures as direct commands, and avoid `-ing` words where possible.
+- Preserve required headings, public identifiers, commands, and exact quotations; apply the writing rules to the prose around them.
+- Indent code snippets with tabs, write real paths, keep counts and tree claims true at the commit that lands them, and include the command that regenerates generated output.
+- Treat PR descriptions and commit messages as concise briefings a reviewer can read in under a minute; link logs, SHA lists, or metric tables instead of pasting them.
+- Product UI strings are outside documentation scope; follow the product's copy guidelines for those.
+- For artifact-specific templates and checks, use the matching guide: [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
 
 > [!IMPORTANT]
 > The rule catalog maps the 53 numbered writing rules in ASD-STE100 Issue 9 to local checks or explicit counting dependencies.

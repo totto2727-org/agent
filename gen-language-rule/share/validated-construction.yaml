@@ -1,0 +1,40 @@
+title: Validated construction
+body: |
+  Distinguish values with different meanings. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+examples:
+  typescript: |
+    export class Reason {
+      readonly text: string;
+      private constructor(text: string) {
+        this.text = text;
+      }
+      static parse(text: string): Reason | undefined {
+        const trimmed = text.trim();
+        return trimmed.length > 0 ? new Reason(trimmed) : undefined;
+      }
+    }
+  rust: |
+    pub struct Reason(String);
+
+    impl Reason {
+        pub fn new(text: impl Into<String>) -> Result<Self, BlankReason> {
+            let text = text.into();
+            if text.trim().is_empty() {
+                return Err(BlankReason);
+            }
+            Ok(Self(text))
+        }
+    }
+  moonbit: |
+    pub struct Reason {
+      text : String
+    }
+
+    pub suberror BlankReason
+
+    pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
+      if text.trim().is_empty() {
+        raise BlankReason
+      }
+      { text, }
+    }
