@@ -5,7 +5,7 @@ description: Write or review an architecture decision record explaining a choice
 
 # Write an architecture decision record
 
-Use [technical-writing](../technical-writing/SKILL.md) for writing and review. An ADR records one durable project decision, not a work log or an implementation note.
+Use [technical-writing](../technical-writing/SKILL.md) for the English writing baseline and review. An ADR records one durable project decision, not a work log or an implementation note.
 
 ## Rules
 

@@ -1,0 +1,16 @@
+title: Structured telemetry
+body: |
+  Emit a named event with enough structured context to diagnose a failure by ID, operation, or failing field. Do not dump raw untrusted payloads into diagnostics. Use the application's structured logger.
+specific:
+  typescript:
+    example: |
+      import { Effect } from "effect";
+
+      const logRejectedReview = (reviewId: string, field: string) =>
+        Effect.logWarning("review.rejected").pipe(Effect.annotateLogs({ reviewId, field }));
+  rust:
+    example: |
+      tracing::warn!(review_id = %review_id, field = "reasons", "review rejected");
+  moonbit:
+    example: |
+      logger.warn("review.rejected", { "review_id": review_id, "field": "reasons" })

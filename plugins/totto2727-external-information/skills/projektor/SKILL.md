@@ -1,9 +1,9 @@
 ---
 name: projektor
-description: Call the Projektor API through the configured oo CLI for issues, workspace members, comments, or attachments.
+description: Call the Projektor API through the configured oo CLI and manage project tasks, handoffs, workspace members, comments, attachments, and open pull request reconciliation.
 ---
 
-# Call the Projektor API
+# Call the Projektor API and manage tasks
 
 Use `oo connector proxy projektor`, not provider Actions. Follow the host-provided [oo skill](https://github.com/oomol-lab/oo-cli/blob/main/contrib/skills/shared/oo/SKILL.md) for connection selection and errors. Do not add an authorization header or use a separate backend token.
 
@@ -24,3 +24,9 @@ Resolve the slug from the request or `GET /api/workspaces`. Send `X-Workspace-Sl
 | Read or update review targets | See [attachments and review status](references/review-targets.md).                                                                                                                                  |
 
 See the [provider contract](https://github.com/totto2727-org/open-connector/blob/main/docs/projektor.md), [REST routes](https://github.com/totto2727-org/projektor/tree/main/src/api/routes), and [issue inputs](https://github.com/totto2727-org/projektor/blob/main/src/contracts/inputs/issues.ts). Report blocked or unsupported operations without bypassing the configured connection.
+
+## References
+
+- [Attachments and review status](references/review-targets.md): read or update review targets.
+- [Workspace policy for `projektor`](references/projektor-workspace.md): PR coverage and exclusions for that workspace only.
+- [Reconcile open pull requests](references/pull-request-tracking.md): audit the requested scope, reuse canonical tasks, and link both ways.

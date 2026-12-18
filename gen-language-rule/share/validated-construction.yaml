@@ -1,0 +1,70 @@
+title: Validated construction
+body: |
+  Distinguish values with different meanings and enforce cross-field invariants (such as `start <= end` on a `DateRange`) that single-field `serde`, `garde`, or `Schema` constraints cannot express alone. If a type promises an invariant, expose only constructors or decoders that establish it. Do not allow callers to manufacture an unvalidated value by filling in raw fields.
+specific:
+  typescript:
+    body: |
+      Prefer Effect `Schema` branded types, cross-field `Schema.makeFilter` checks, and plain decoder functions over `class` wrappers with private constructors.
+    example: |
+      import { DateTime, Schema } from "effect";
+
+      export const DateRangeSchema = Schema.Struct({
+        start: Schema.DateTimeUtcFromString,
+        end: Schema.DateTimeUtcFromString,
+      }).pipe(
+        Schema.check(
+          Schema.makeFilter(
+            ({ start, end }) =>
+              DateTime.isLessThanOrEqualTo(start, end) || "start must be on or before end",
+          ),
+        ),
+        Schema.brand("DateRange"),
+      );
+      export type DateRange = typeof DateRangeSchema.Type;
+
+      export const decodeDateRange = Schema.decodeEffect(DateRangeSchema);
+  rust:
+    example: |
+      use jiff::civil::Date;
+
+      pub struct DateRange {
+          start: Date,
+          end: Date,
+      }
+
+      pub struct InvalidDateRange;
+
+      impl DateRange {
+          pub fn new(start: Date, end: Date) -> Result<Self, InvalidDateRange> {
+              if start > end {
+                  return Err(InvalidDateRange);
+              }
+              Ok(Self { start, end })
+          }
+
+          pub fn start(&self) -> Date {
+              self.start
+          }
+
+          pub fn end(&self) -> Date {
+              self.end
+          }
+      }
+  moonbit:
+    example: |
+      pub struct DateRange {
+        start : @time.PlainDate
+        end : @time.PlainDate
+      }
+
+      pub suberror InvalidDateRange
+
+      pub fn DateRange::DateRange(
+        start : @time.PlainDate,
+        end : @time.PlainDate,
+      ) -> DateRange raise InvalidDateRange {
+        if start > end {
+          raise InvalidDateRange
+        }
+        { start, end }
+      }

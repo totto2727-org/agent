@@ -1,0 +1,19 @@
+languages:
+  - id: typescript
+    display_name: TypeScript
+    skill_name: typescript-rules
+    code_fence: ts
+    description: Design and review TypeScript and Effect domain models, constructors, boundary decoders, and standard format types beyond what Oxlint enforces.
+    intro: Apply these TypeScript and Effect design rules when modeling domain types, validation boundaries, and structured telemetry. Mechanical checks such as `as` casts, `any`, `console.*`, hand-written type predicates, raw `Date`, and Effect sync-decode rules are delegated to `@totto2727/oxlint`.
+  - id: rust
+    display_name: Rust
+    skill_name: rust-rules
+    code_fence: rust
+    description: Design and review Rust domain models, constructors, Serde boundaries, and standard format types beyond what Clippy enforces.
+    intro: Apply these Rust design rules when modeling domain types, validation boundaries, and structured telemetry. Mechanical checks such as `unwrap()` or `expect()` bans and compiler exhaustiveness checks without catch-all arms are delegated to `rustc` and Clippy.
+  - id: moonbit
+    display_name: MoonBit
+    skill_name: moonbit-rules
+    code_fence: moonbit
+    description: Design and review MoonBit domain models, package-boundary constructors, and standard format types beyond what mbtlint enforces.
+    intro: Apply these MoonBit design rules when modeling domain types, validation boundaries, and structured telemetry. Mechanical checks such as unsafe unwrap, panic, `try!`, manual path joins, and labelled parameter conventions are delegated to `mbtlint`.

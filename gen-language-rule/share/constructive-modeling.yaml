@@ -1,0 +1,20 @@
+title: Constructive modeling
+body: |
+  Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
+specific:
+  typescript:
+    example: |
+      import { Schema } from "effect";
+
+      const NonEmptyReasonsSchema = Schema.NonEmptyArray(ReasonSchema);
+      type NonEmptyReasons = typeof NonEmptyReasonsSchema.Type;
+  rust:
+    example: |
+      use nonempty::NonEmpty;
+
+      pub type NonEmptyReasons = NonEmpty<Reason>;
+  moonbit:
+    body: |
+      Use `totto2727/x/nonempty` (`@nonempty.NonEmpty[T]`) for non-empty sequences.
+    example: |
+      pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]

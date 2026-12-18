@@ -1,0 +1,31 @@
+title: Exhaustive variant matching
+body: |
+  A new variant should expose every decision site that needs updating. Match closed domain variants explicitly and avoid catch-all arms (`_` or `default`) that silently assign future cases an existing meaning.
+specific:
+  typescript:
+    example: |
+      import { Match } from "effect";
+
+      const label = (review: Review): string =>
+        Match.value(review).pipe(
+          Match.tagsExhaustive({
+            Approved: () => "approved",
+            ChangesRequested: () => "changes requested",
+          }),
+        );
+  rust:
+    example: |
+      pub fn label(review: &Review) -> &'static str {
+          match review {
+              Review::Approved => "approved",
+              Review::ChangesRequested { .. } => "changes requested",
+          }
+      }
+  moonbit:
+    example: |
+      pub fn label(review : Review) -> String {
+        match review {
+          Approved => "approved"
+          ChangesRequested(_) => "changes requested"
+        }
+      }

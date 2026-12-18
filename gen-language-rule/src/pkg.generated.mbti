@@ -1,0 +1,111 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "totto2727/gen_language_rule"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "totto2727/model/garde",
+}
+
+// Values
+
+// Errors
+#derive(@debug.Debug)
+type GeneratorError
+
+// Types and methods
+pub(all) struct LanguageConfig {
+  id : String
+  display_name : String
+  skill_name : String
+  code_fence : String
+  description : String
+  intro : String
+}
+pub fn LanguageConfig::to_decoded(Self) -> Result[LanguageConfigDecoded, @garde.Report]
+pub fn LanguageConfig::validate(Self) -> Result[Unit, @garde.Report]
+pub impl @json.FromJson for LanguageConfig
+pub impl @garde.Validate for LanguageConfig
+
+pub struct LanguageConfigDecoded {
+  id : String
+  display_name : String
+  skill_name : String
+  code_fence : String
+  description : String
+  intro : String
+}
+pub fn LanguageConfigDecoded::LanguageConfigDecoded(id~ : String, display_name~ : String, skill_name~ : String, code_fence~ : String, description~ : String, intro~ : String) -> Self
+pub fn LanguageConfigDecoded::to_encoded(Self) -> Result[LanguageConfig, @garde.Report]
+
+pub(all) struct LanguageSection {
+  body : String?
+  example : String?
+}
+pub fn LanguageSection::to_decoded(Self) -> Result[LanguageSectionDecoded, @garde.Report]
+pub fn LanguageSection::validate(Self) -> Result[Unit, @garde.Report]
+pub impl @json.FromJson for LanguageSection
+pub impl @garde.Validate for LanguageSection
+
+pub struct LanguageSectionDecoded {
+  body : String?
+  example : String?
+}
+pub fn LanguageSectionDecoded::LanguageSectionDecoded(body~ : String?, example~ : String?) -> Self
+pub fn LanguageSectionDecoded::to_encoded(Self) -> Result[LanguageSection, @garde.Report]
+
+pub(all) struct LanguagesFile {
+  languages : Array[LanguageConfig]
+}
+pub fn LanguagesFile::to_decoded(Self) -> Result[LanguagesFileDecoded, @garde.Report]
+pub fn LanguagesFile::validate(Self) -> Result[Unit, @garde.Report]
+pub impl @json.FromJson for LanguagesFile
+pub impl @garde.Validate for LanguagesFile
+
+pub struct LanguagesFileDecoded {
+  languages : Array[LanguageConfig]
+}
+pub fn LanguagesFileDecoded::LanguagesFileDecoded(Array[LanguageConfig]) -> Self
+pub fn LanguagesFileDecoded::to_encoded(Self) -> Result[LanguagesFile, @garde.Report]
+
+pub(all) struct SharedRule {
+  title : String
+  body : String
+  example : String?
+  specific : Map[String, LanguageSection]?
+}
+pub fn SharedRule::to_decoded(Self) -> Result[SharedRuleDecoded, @garde.Report]
+pub fn SharedRule::validate(Self) -> Result[Unit, @garde.Report]
+pub impl @json.FromJson for SharedRule
+pub impl @garde.Validate for SharedRule
+
+pub struct SharedRuleDecoded {
+  title : String
+  body : String
+  example : String?
+  specific : Map[String, LanguageSection]?
+}
+pub fn SharedRuleDecoded::SharedRuleDecoded(title~ : String, body~ : String, example~ : String?, specific~ : Map[String, LanguageSection]?) -> Self
+pub fn SharedRuleDecoded::to_encoded(Self) -> Result[SharedRule, @garde.Report]
+
+pub(all) struct SpecificRule {
+  title : String
+  body : String
+  example : String?
+}
+pub fn SpecificRule::to_decoded(Self) -> Result[SpecificRuleDecoded, @garde.Report]
+pub fn SpecificRule::validate(Self) -> Result[Unit, @garde.Report]
+pub impl @json.FromJson for SpecificRule
+pub impl @garde.Validate for SpecificRule
+
+pub struct SpecificRuleDecoded {
+  title : String
+  body : String
+  example : String?
+}
+pub fn SpecificRuleDecoded::SpecificRuleDecoded(title~ : String, body~ : String, example~ : String?) -> Self
+pub fn SpecificRuleDecoded::to_encoded(Self) -> Result[SpecificRule, @garde.Report]
+
+// Type aliases
+
+// Traits

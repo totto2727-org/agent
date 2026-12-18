@@ -1,14 +1,22 @@
 {
   inputs = {
     nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
-    # Keep in sync with NIXPKGS in plugins/totto2727-verification/skills/statechart/scripts/run.ts.
-    statechart-nixpkgs.url = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
+    moonbit-overlay = {
+      url = "github:moonbit-community/moonbit-overlay/85573a36872d7fa6f8753ea0da7bdbe056d6301f";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    model = {
+      url = "github:totto2727-org/model";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.moonbit-overlay.follows = "moonbit-overlay";
+    };
   };
 
   outputs =
     {
       nixpkgs,
-      statechart-nixpkgs,
+      moonbit-overlay,
+      model,
       ...
     }:
     let
@@ -25,14 +33,16 @@
         let
           pkgs = import nixpkgs {
             inherit system;
+            overlays = [ moonbit-overlay.overlays.default ];
           };
-          statechartPkgs = statechart-nixpkgs.legacyPackages.${system};
+          packages = [
+            pkgs.moonbit-bin."v0.10.22+124d61d05+738607b"
+            model.packages.${system}.model_gen
+          ];
         in
         rec {
           default = pkgs.mkShell {
-            # Provide the TLC and Java that the statechart runner resolves without these variables.
-            TLA2TOOLS = "${statechartPkgs.tlaplus}/share/java/tla2tools.jar";
-            JAVA = "${statechartPkgs.temurin-bin-25}/bin/java";
+            inherit packages;
             shellHook = ''
               # Enable Git Hook
               vp config

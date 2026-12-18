@@ -9,11 +9,5 @@
     "target": "ESNext",
     "types": ["node", "bun-types"]
   },
-  "include": [
-    "plugins/**/*.ts",
-    "plugins/**/*.mjs",
-    "scripts/**/*.mjs",
-    "tests/**/*.mjs",
-    "vite.config.ts"
-  ]
+  "include": ["plugins/**/*.ts", "plugins/**/*.mjs", "scripts/**/*.mjs", "vite.config.ts"]
 }

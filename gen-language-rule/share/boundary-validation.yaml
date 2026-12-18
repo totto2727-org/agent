@@ -1,0 +1,43 @@
+title: Boundary validation
+body: |
+  Decode RPC, config, and persisted data where they enter. Handle rejected input at the boundary and pass validated domain values inward. Reuse the project's runtime schema or decoder instead of maintaining a second hand-written copy. Choose unknown-field and persisted-version behavior according to the actual contract.
+specific:
+  typescript:
+    example: |
+      import { Schema } from "effect";
+
+      const ReviewPayload = Schema.Struct({
+        reviewId: Schema.String,
+        reasons: Schema.NonEmptyArray(Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()))),
+      });
+
+      const decodeReview = Schema.decodeUnknownEffect(ReviewPayload);
+  rust:
+    example: |
+      use serde::Deserialize;
+
+      #[derive(Deserialize)]
+      #[serde(deny_unknown_fields)]
+      struct ReviewWire {
+          review_id: String,
+          reasons: Vec<Reason>,
+      }
+  moonbit:
+    body: |
+      Use `totto2727/model/serde` and `totto2727/model/garde` (generated via `model_gen`) together with `totto2727/x/nonempty` to decode and validate wire structs at the boundary.
+    example: |
+      #model.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
+      #model.garde
+      pub(all) struct ReviewWire {
+        #model.garde(length(min="1"))
+        review_id : String
+        #model.garde(inner(length(min="1")))
+        reasons : @nonempty.NonEmpty[String]
+      }
+
+      pub fn decode_review(
+        input : Json,
+      ) -> Result[ReviewWireDecoded, @garde.Report] raise @json.JsonDecodeError {
+        let wire : ReviewWire = @json.from_json(input)
+        wire.to_decoded()
+      }

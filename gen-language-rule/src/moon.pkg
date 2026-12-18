@@ -1,0 +1,24 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+  "moonbitlang/x/sys",
+  "moonbitstack/moonyaml",
+  "totto2727/admiral",
+  "totto2727/model/garde",
+  "totto2727/model/serde",
+}
+
+rule(name: "model_gen", command: "model_gen $input --output $output")
+
+dev_build(
+  rule: "model_gen",
+  input: "models.mbt",
+  output: "models.generated.mbt",
+)
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

@@ -5,7 +5,7 @@ description: Write or review AGENTS.md instructions for an agent changing a repo
 
 # Write AGENTS.md
 
-Use [technical-writing](../technical-writing/SKILL.md) for writing and review. Include what changes how a maintainer or agent works in this checkout. Consumer setup and public API information belong in the README.
+Use [technical-writing](../technical-writing/SKILL.md) for the English writing baseline and review. Include what changes how a maintainer or agent works in this checkout. Consumer setup and public API information belong in the README.
 
 ## Rules
 

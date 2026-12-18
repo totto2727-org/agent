@@ -1,79 +1,84 @@
 ---
 name: technical-writing
-description: "Layered technical-writing standard: Diátaxis structure, Google developer style sentences, STE instruction rules, Global English syntax. Use for /technical-writing or when writing or reviewing docs, RFCs, readmes, PR descriptions, or commit messages."
-disable-model-invocation: true
+description: >-
+  Write and audit English developer documentation against ASD-STE100 Issue 9 using organization style conventions, local checks, and optional semantic review.
+compatibility: Node.js 22 or later. Semantic evaluation additionally requires Vite+ to install the skill's locked Effect dependency, curl, and the configured Cloudflare environment from cloudflare-ai.
 ---
 
-# Technical writing
+# Documentation Quality
 
-Write so a tired engineer understands on the first read.
+Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose.
 
-- Cut every word that does no work.
-- Use the short, everyday word: "use", not "utilize".
-- Write the real symbol, file, flag, or command name, not a synonym or a description of it.
-- Don't invent jargon. Use the words a developer would say out loud. Say what a named pattern means the first time.
+## Organization writing baseline
 
-## Vary the rhythm
+Apply these conventions when drafting or revising English documentation:
 
-- Mix sentence lengths. Split the sentence that carries two thoughts. Keep the long sentence that carries one.
-- Have a view in explanation. Keep reference dry.
-- Be specific. Not "schema changes can cause issues" but "a column rename fails the build".
+- Keep one instruction per sentence, and one thought per sentence in descriptive prose.
+- Split instructions longer than about 20 words and other sentences longer than about 25 words.
+- Put the warning or condition before the step it guards, keep articles (`the`, `a`), give each word one meaning, write procedures as direct commands, and avoid `-ing` words where possible.
+- Preserve required headings, public identifiers, commands, and exact quotations; apply the writing rules to the prose around them.
+- Indent code snippets with tabs, write real paths, keep counts and tree claims true at the commit that lands them, and include the command that regenerates generated output.
+- Treat PR descriptions and commit messages as concise briefings a reviewer can read in under a minute; link logs, SHA lists, or metric tables instead of pasting them.
+- Product UI strings are outside documentation scope; follow the product's copy guidelines for those.
+- For artifact-specific templates and checks, use the matching guide: [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
 
-## Pick the mode first (Diátaxis)
+> [!IMPORTANT]
+> The rule catalog maps the 53 numbered writing rules in ASD-STE100 Issue 9 to local checks or explicit counting dependencies.
+> Read the [coverage record](references/coverage.md) for the source, dictionary evidence, and boundaries before reporting compliance.
+> A complete rule inventory is not proof that every passage has been evaluated or that a document complies with the standard.
+> Keep cross-page requirements in manual review, and report missing dictionary evidence or unsupported syntax rather than guessing.
 
-This skill owns the common writing and review baseline. For an artifact-specific template and checks, use only the matching guide: [README.md or README.mbt.md](../write-readme/SKILL.md), [AGENTS.md](../write-agents-md/SKILL.md), [ADR](../write-adr/SKILL.md), or [SKILL.md](../write-skill/SKILL.md).
+## Review workflow
 
-One document, one mode. Don't mix modes. Split and link instead.
+1. Establish the English source, intended task, audience, and imposed template constraints.
+   Distinguish beginner, intermediate, and advanced users from developers of the subject itself.
+   Split subject developers into contributors and maintainers when their tasks differ.
+   A programmer who consumes a library or API is its user.
+2. Load the [rule index](references/rules.md) and executable catalog.
+   Apply all applicable verified rules.
+   Use `not_applicable` only with a contextual justification, not to make the document pass.
+   Keep unimplemented standard requirements visible as coverage gaps.
+3. Run mechanical checks first for properties that code can decide.
+   Do not ask a Decision Model to count, look up a known restriction, or detect syntax that deterministic code can detect.
+   Establish the local writing mode and verify the declared word-count groups against their actual role in the passage.
+   A quoted interface label, title, or identifier is not permission to classify arbitrary prose as a one-word group.
+   Verify dictionary membership and forms from the actual entry before asking a contextual question about meaning or part of speech.
+   If the required entry or terminology evidence is missing, retain `insufficient_context`.
+   A model's memory of the dictionary is not evidence.
+4. Review complete paragraphs, sections, or pages with their local context.
+   Keep instructions, conditions, examples, and warnings intact.
+   Scripted review must not judge destination pages, cross-page duplication, document-set ownership, or unseen external evidence.
+5. Use `typesafe/jev` by default for a bounded contextual judgment that remains undecidable by the mechanical checks.
+   Follow cloudflare-ai for model overrides and execution.
+   Verify each finding against its actual passage and relevant source before editing.
+   Preserve required structure, technical meaning, public interfaces, and exact representations.
+6. Report the rule, source range, evidence, correction, and unresolved coverage.
+   Leave proposed exceptions unchanged until the user accepts their minimum scope and operational grounds.
+   Missing evidence, model errors, deferred checks, and untranslated exclusions are not passes.
 
-- **Tutorial: learning by doing.** Say what the learner will build. Every step produces a visible result, and you say what they should see. Explanation gets one clause and a link.
-- **How-to: steps to a goal.** Solve the reader's problem. Assume competence. Action only. Allow forks. Name the guide by the task.
-- **Reference: facts for lookup.** Only describe. Be dry, complete, and sure. Mirror the structure of the thing described.
-- **Explanation: understanding and why.** One bounded topic. Give context: design decisions, history, constraints, alternatives. Opinion is allowed here and nowhere else.
+## Rule details and exceptions
 
-## Write sentences to the reader (Google developer style)
+The [rule index](references/rules.md) separates standard-derived guidance from supplements.
+Open its linked guide only when interpreting a finding or resolving applicability.
+Supplementary rules cover audience boundaries, substantive representations, navigation, and visual roles that the language standard does not itself settle.
+Do not restate these supplements as new STE requirements.
 
-- Talk to the reader as "you", in the present tense.
-- Say who does what. Passive is fine only when the actor is unknown or beside the point.
-- Write instructions as commands. Put the condition before the instruction and the common case first.
-- No buzzwords, no figurative language, no "please", and never "simply", "easy", or "quickly" in a procedure.
-- Don't pre-announce, and don't start consecutive sentences with the same phrase.
-- Link with words that say where the link goes.
-- Headings carry the point, in sentence case. One h1 per page, no skipped levels.
-- Use a numbered list for steps that must happen in order. Use bullets for parallel rules instead of separating them with line breaks. Keep connected prose in a paragraph. Introduce lists with a complete sentence and keep items parallel.
-- Code goes in code font. UI elements go in bold. Use serial commas. Drop "etc.".
+Before proposing an exception, try a compliant formulation and check the standard's permitted uses. If an operational requirement still prevents compliance, submit the edition, rule, exact passage, conflict, and smallest alternative for approval. A local exception does not establish unqualified compliance.
 
-## Make statements load one at a time (STE rules)
+## Scripted and semantic evaluation
 
-Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/STE_downloads.html) (January 2025) and its dictionary as the primary standard for English developer prose. The style advice in this skill comes second.
+Use [running evaluations](references/running.md) for manifests, local execution, Cloudflare routes, and report interpretation.
+Use [decision-model](../decision-model/SKILL.md) for typed judgment design and calibration, and [cloudflare-ai](../cloudflare-ai/SKILL.md) for model selection, transport, and authentication.
+If a relative path is unavailable, use the corresponding [decision-model source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/decision-model/SKILL.md) or [cloudflare-ai source](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-external-information/skills/cloudflare-ai/SKILL.md).
+Never substitute direct Typesafe or another provider's transport for the selected Cloudflare route.
+A supported model name is not authorization to operate that provider directly.
 
-Use these rules when drafting:
+> [!WARNING]
+> A Decision Model is review assistance, not an unattended approval gate.
+> An uncalibrated confidence threshold cannot establish semantic acceptance.
+> High confidence does not establish correctness, and absence of a flagged defect does not establish full STE compliance.
 
-- One instruction per sentence. One thought per sentence everywhere else.
-- Split instructions longer than about 20 words and other sentences longer than about 25.
-- Put the warning or condition before the step it guards.
-- Keep "the" and "a".
-- Give each word one meaning, and pick one word per action.
-- Write procedures as direct commands, never as narration and never in the passive.
-- Avoid "-ing" words where you can.
-
-Preserve required headings, public identifiers, commands, and exact quotations. Apply the writing rules to the prose around them.
-
-Use [audit-english-docs](../audit-english-docs/SKILL.md) to verify individual rules, check dictionary evidence, and review proposed exceptions.
-
-## Leave no sentence open to two readings (Global English)
-
-- Keep words like "only" and "not" next to the word they change.
-- Break up long noun strings.
-- Make every "it", "they", and "this" point at one obvious thing. Never use "this" or "which" to point at a whole clause.
-- Don't drop verbs, or the small words that show structure, such as "that".
-- Repeat the article in a series when it prevents a misread. Say which parts "and" or "or" joins.
-- Use periods, not semicolons or em dashes. No slashes, and no "(s)". Make text in parentheses a full grammatical unit.
-- Call each thing by one name, everywhere.
-- Skip idioms, colloquialisms, Latin abbreviations, and metaphors.
-
-## Voice and repo specifics
-
-- Apply [unslop](../unslop/SKILL.md) to every doc this skill touches. That skill owns the slop-pattern catalog: AI vocabulary, filler, hedging, formatting tells.
-- PR descriptions and commit messages are writing too. Every layer except Diátaxis applies to them. A PR body is a briefing that a reviewer can read in under a minute. Do not paste swarm logs, SHA lists, or metric tables. Link them.
-- Product UI strings are not documentation. Use your product's copy guidelines for those.
-- Indent code snippets with tabs. Write real paths. Make every count or tree claim true at the commit that lands it, and include the command that regenerates it.
+Keep labeled examples and expected verdicts out of blind requests.
+Run representative public workflows separately to verify runnable examples, rendering, links, source accuracy, and packaging.
+Translation fidelity requires a separate review against the English source.
+The local tests establish evaluator behavior, not standard coverage or model accuracy.
