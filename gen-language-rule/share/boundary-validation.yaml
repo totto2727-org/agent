@@ -21,14 +21,14 @@ examples:
         reasons: Vec<Reason>,
     }
   moonbit: |
-    // Packages: totto2727/model/serde, totto2727/model/garde (generated via model_gen).
+    // Packages: totto2727/model/serde, totto2727/model/garde, totto2727/x/nonempty (generated via model_gen).
     #custom.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
     #custom.garde
     pub(all) struct ReviewWire {
       #custom.garde(length(min="1"))
       review_id : String
-      #custom.garde(length(min="1"), inner(length(min="1")))
-      reasons : Array[String]
+      #custom.garde(inner(length(min="1")))
+      reasons : @nonempty.NonEmpty[String]
     }
 
     pub fn decode_review(

@@ -16,14 +16,14 @@ Apply these MoonBit design rules when modeling domain types, validation boundari
 Decode RPC, config, and persisted data where they enter. Handle rejected input at the boundary and pass validated domain values inward. Reuse the project's runtime schema or decoder instead of maintaining a second hand-written copy. Choose unknown-field and persisted-version behavior according to the actual contract.
 
 ```moonbit
-// Packages: totto2727/model/serde, totto2727/model/garde (generated via model_gen).
+// Packages: totto2727/model/serde, totto2727/model/garde, totto2727/x/nonempty (generated via model_gen).
 #custom.serde(decode_only, rename_all="camelCase", deny_unknown_fields)
 #custom.garde
 pub(all) struct ReviewWire {
   #custom.garde(length(min="1"))
   review_id : String
-  #custom.garde(length(min="1"), inner(length(min="1")))
-  reasons : Array[String]
+  #custom.garde(inner(length(min="1")))
+  reasons : @nonempty.NonEmpty[String]
 }
 
 pub fn decode_review(
@@ -39,8 +39,8 @@ pub fn decode_review(
 Prefer a shape in which the invalid value cannot exist: a first item plus a tail for a nonempty sequence, pairs for paired items, or a start plus a nonnegative duration for a range.
 
 ```moonbit
-// Package: totto2727/x/non_empty
-pub type NonEmptyReasons = @non_empty.NonEmpty[Reason]
+// Package: totto2727/x/nonempty
+pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]
 ```
 
 ### Discriminated unions
@@ -50,7 +50,7 @@ Give each state its own payload. A success value and a failure reason should not
 ```moonbit
 pub(all) enum Review {
   Approved
-  ChangesRequested(@non_empty.NonEmpty[Reason])
+  ChangesRequested(@nonempty.NonEmpty[Reason])
 }
 ```
 
@@ -138,7 +138,7 @@ Use these MoonBit packages for well-known formats instead of manipulating raw st
 
 Use `pub struct` (not `pub(all)`) with a fallible constructor (`Type::Type(...) raise ...`) for invariant-carrying types so external packages cannot construct raw record literals. Test the package boundary from an external `_test.mbt` package, because code inside the defining package has field access.
 
-Reserve `pub(all)` for enums or structs whose payloads already consist of validated types (such as `ChangesRequested(@non_empty.NonEmpty[Reason])`), so direct construction still enforces every invariant.
+Reserve `pub(all)` for enums or structs whose payloads already consist of validated types (such as `ChangesRequested(@nonempty.NonEmpty[Reason])`), so direct construction still enforces every invariant.
 
 ```moonbit
 pub struct Reason {
@@ -156,6 +156,6 @@ pub fn Reason::Reason(text : String) -> Reason raise BlankReason {
 
 pub(all) enum Review {
   Approved
-  ChangesRequested(@non_empty.NonEmpty[Reason])
+  ChangesRequested(@nonempty.NonEmpty[Reason])
 }
 ```

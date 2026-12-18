@@ -16,5 +16,5 @@ examples:
   moonbit: |
     pub(all) enum Review {
       Approved
-      ChangesRequested(@non_empty.NonEmpty[Reason])
+      ChangesRequested(@nonempty.NonEmpty[Reason])
     }

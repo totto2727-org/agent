@@ -9,5 +9,5 @@ examples:
 
     pub type NonEmptyReasons = NonEmpty<Reason>;
   moonbit: |
-    // Package: totto2727/x/non_empty
-    pub type NonEmptyReasons = @non_empty.NonEmpty[Reason]
+    // Package: totto2727/x/nonempty
+    pub type NonEmptyReasons = @nonempty.NonEmpty[Reason]
