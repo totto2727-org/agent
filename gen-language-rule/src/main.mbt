@@ -19,19 +19,6 @@ fn read_yaml_files(dir : @path.Path) -> Array[String] raise {
 }
 
 ///|
-fn trim_block(text : String) -> String {
-  text.trim().to_owned()
-}
-
-///|
-fn format_report(report : @garde.Report) -> String {
-  report
-  .violations()
-  .map(v => "\{Show::to_string(v.path)}: \{v.message}")
-  .join(", ")
-}
-
-///|
 fn[T : @json.FromJson + @garde.Validate] decode_and_validate(
   content : String,
   path : String,
@@ -39,10 +26,13 @@ fn[T : @json.FromJson + @garde.Validate] decode_and_validate(
   let parsed : T = @moonyaml.loads_as(content[:])
   match @garde.validate(parsed) {
     Ok(_) => parsed
-    Err(report) =>
-      raise GeneratorError(
-        "Validation failed in \{path}: \{format_report(report)}",
-      )
+    Err(report) => {
+      let details = report
+        .violations()
+        .map(v => "\{Show::to_string(v.path)}: \{v.message}")
+        .join(", ")
+      raise GeneratorError("Validation failed in \{path}: \{details}")
+    }
   }
 }
 
@@ -80,7 +70,7 @@ fn load_shared_rules(
       }
     }
     let has_shared_example = match rule.example {
-      Some(example) => !trim_block(example).is_empty()
+      Some(example) => !example.trim().is_empty()
       None => false
     }
     for lang in languages {
@@ -89,11 +79,11 @@ fn load_shared_rules(
           match specific.get(lang.id) {
             Some(section) => {
               let has_body = match section.body {
-                Some(body) => !trim_block(body).is_empty()
+                Some(body) => !body.trim().is_empty()
                 None => false
               }
               let has_example = match section.example {
-                Some(example) => !trim_block(example).is_empty()
+                Some(example) => !example.trim().is_empty()
                 None => false
               }
               has_body || has_example
@@ -139,7 +129,7 @@ fn render_skill(
   let parts : Array[String] = []
   parts.push("---")
   parts.push("name: \{lang.skill_name}")
-  parts.push("description: \{trim_block(lang.description)}")
+  parts.push("description: \{lang.description.trim().to_owned()}")
   parts.push("---")
   parts.push("")
   parts.push(
@@ -148,16 +138,16 @@ fn render_skill(
   parts.push("")
   parts.push("# \{lang.display_name} rules")
   parts.push("")
-  parts.push(trim_block(lang.intro))
+  parts.push(lang.intro.trim().to_owned())
   parts.push("")
   parts.push("## Shared rules")
   for rule in shared_rules {
     parts.push("")
-    parts.push("### \{trim_block(rule.title)}")
+    parts.push("### \{rule.title.trim().to_owned()}")
     parts.push("")
-    parts.push(trim_block(rule.body))
+    parts.push(rule.body.trim().to_owned())
     if rule.example is Some(example) {
-      let code = trim_block(example)
+      let code = example.trim().to_owned()
       if !code.is_empty() {
         parts.push("")
         parts.push("```\{lang.code_fence}")
@@ -168,14 +158,14 @@ fn render_skill(
     if rule.specific is Some(specific) {
       if specific.get(lang.id) is Some(section) {
         if section.body is Some(body) {
-          let text = trim_block(body)
+          let text = body.trim().to_owned()
           if !text.is_empty() {
             parts.push("")
             parts.push(text)
           }
         }
         if section.example is Some(example) {
-          let code = trim_block(example)
+          let code = example.trim().to_owned()
           if !code.is_empty() {
             parts.push("")
             parts.push("```\{lang.code_fence}")
@@ -191,12 +181,12 @@ fn render_skill(
     parts.push("## \{lang.display_name}-specific rules")
     for rule in specific_rules {
       parts.push("")
-      parts.push("### \{trim_block(rule.title)}")
+      parts.push("### \{rule.title.trim().to_owned()}")
       parts.push("")
-      parts.push(trim_block(rule.body))
+      parts.push(rule.body.trim().to_owned())
       match rule.example {
         Some(example) => {
-          let code = trim_block(example)
+          let code = example.trim().to_owned()
           if !code.is_empty() {
             parts.push("")
             parts.push("```\{lang.code_fence}")
