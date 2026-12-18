@@ -2,7 +2,8 @@
   "name": "@totto2727/gen-language-rule",
   "private": true,
   "scripts": {
-    "check": "moon check --deny-warn && moon run src -- check --root ..",
+    "check": "moon fmt --check && moon check --deny-warn && moon run src -- check --root ..",
+    "fix": "moon fmt && moon run src -- generate --root ..",
     "generate": "moon run src -- generate --root ..",
     "test": "moon test"
   }
