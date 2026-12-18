@@ -3,6 +3,7 @@ import {
   "moonbitlang/async@0.22.9",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "moonbitlang/core/path",
   "moonbitlang/x@0.5.7/fs",
   "moonbitlang/x@0.5.7/sys",
   "moonbitstack/moonyaml@0.2.1",
@@ -51,21 +52,12 @@ suberror GeneratorError {
   GeneratorError(String)
 }
 
-fn join_path(a : String, b : String) -> String {
-  if a == "" || a == "." {
-    b
-  } else if a.has_suffix("/") {
-    "\{a}\{b}"
-  } else {
-    "\{a}/\{b}"
-  }
-}
-
-fn read_yaml_files(dir : String) -> Array[String] raise {
-  if !@fs.path_exists(dir) {
+fn read_yaml_files(dir : @path.Path) -> Array[String] raise {
+  let dir_str = dir.to_string()
+  if !@fs.path_exists(dir_str) {
     return []
   }
-  let entries = @fs.read_dir(dir)
+  let entries = @fs.read_dir(dir_str)
   let files = entries.filter(name => name.has_suffix(".yaml") || name.has_suffix(".yml"))
   files.sort_by((a, b) => a.lexical_compare(b))
   files
@@ -75,8 +67,8 @@ fn trim_block(text : String) -> String {
   text.trim().to_owned()
 }
 
-fn load_languages(source_dir : String) -> Array[LanguageConfig] raise {
-  let path = join_path(source_dir, "languages.yaml")
+fn load_languages(source_dir : @path.Path) -> Array[LanguageConfig] raise {
+  let path = source_dir.join("languages.yaml").to_string()
   let content = @fs.read_file_to_string(path)
   let parsed : LanguagesFile = @moonyaml.loads_as(content[:])
   guard !parsed.languages.is_empty() else {
@@ -86,10 +78,10 @@ fn load_languages(source_dir : String) -> Array[LanguageConfig] raise {
 }
 
 fn load_shared_rules(
-  source_dir : String,
+  source_dir : @path.Path,
   languages : Array[LanguageConfig],
 ) -> Array[SharedRule] raise {
-  let share_dir = join_path(source_dir, "share")
+  let share_dir = source_dir.join("share")
   let files = read_yaml_files(share_dir)
   let valid_ids : Set[String] = Set([])
   for lang in languages {
@@ -97,7 +89,7 @@ fn load_shared_rules(
   }
   let rules : Array[SharedRule] = []
   for file in files {
-    let path = join_path(share_dir, file)
+    let path = share_dir.join(file).to_string()
     let content = @fs.read_file_to_string(path)
     let rule : SharedRule = @moonyaml.loads_as(content[:])
     guard !trim_block(rule.title).is_empty() && !trim_block(rule.body).is_empty() else {
@@ -145,14 +137,14 @@ fn load_shared_rules(
 }
 
 fn load_specific_rules(
-  source_dir : String,
+  source_dir : @path.Path,
   lang_id : String,
 ) -> Array[SpecificRule] raise {
-  let dir = join_path(join_path(source_dir, "specific"), lang_id)
+  let dir = source_dir.join("specific").join(lang_id)
   let files = read_yaml_files(dir)
   let rules : Array[SpecificRule] = []
   for file in files {
-    let path = join_path(dir, file)
+    let path = dir.join(file).to_string()
     let content = @fs.read_file_to_string(path)
     let rule : SpecificRule = @moonyaml.loads_as(content[:])
     guard !trim_block(rule.title).is_empty() && !trim_block(rule.body).is_empty() else {
@@ -243,36 +235,43 @@ fn render_skill(
   parts.join("\n") + "\n"
 }
 
-fn target_skill_dir(root : String, skill_name : String) -> String {
-  join_path(join_path(root, "plugins/totto2727-knowledge/skills"), skill_name)
+fn target_skill_dir(root : @path.Path, skill_name : String) -> @path.Path {
+  root
+    .join("plugins")
+    .join("totto2727-knowledge")
+    .join("skills")
+    .join(skill_name)
 }
 
-fn run_generate(root : String) -> Unit raise {
-  let source_dir = join_path(root, "gen-language-rule")
+fn run_generate(root : @path.Path) -> Unit raise {
+  let source_dir = root.join("gen-language-rule")
   let languages = load_languages(source_dir)
   let shared = load_shared_rules(source_dir, languages)
   for lang in languages {
     let specific = load_specific_rules(source_dir, lang.id)
     let rendered = render_skill(lang, shared, specific)
     let dir = target_skill_dir(root, lang.skill_name)
-    if !@fs.path_exists(dir) {
-      @fs.create_dir(dir)
+    let dir_str = dir.to_string()
+    if !@fs.path_exists(dir_str) {
+      @fs.create_dir(dir_str)
     }
-    let output_path = join_path(dir, "SKILL.md")
+    let output_path = dir.join("SKILL.md").to_string()
     @fs.write_string_to_file(output_path, rendered)
     println("Generated \{output_path}")
   }
 }
 
-fn run_check(root : String) -> Unit raise {
-  let source_dir = join_path(root, "gen-language-rule")
+fn run_check(root : @path.Path) -> Unit raise {
+  let source_dir = root.join("gen-language-rule")
   let languages = load_languages(source_dir)
   let shared = load_shared_rules(source_dir, languages)
   let stale : Array[String] = []
   for lang in languages {
     let specific = load_specific_rules(source_dir, lang.id)
     let expected = render_skill(lang, shared, specific)
-    let output_path = join_path(target_skill_dir(root, lang.skill_name), "SKILL.md")
+    let output_path = target_skill_dir(root, lang.skill_name)
+      .join("SKILL.md")
+      .to_string()
     if !@fs.path_exists(output_path) {
       stale.push("\{output_path} (missing)")
     } else {
@@ -305,7 +304,7 @@ fn cli() -> @admiral.CliApp {
         description="Generate plugins/totto2727-knowledge/skills/<lang>-rules/SKILL.md files.",
         options=[root_opt],
         run=Some(ctx => {
-          let root = ctx.get_string(root_opt).unwrap_or(".")
+          let root = @path.Path(ctx.get_string(root_opt).unwrap_or("."))
           run_generate(root)
         }),
       ),
@@ -314,7 +313,7 @@ fn cli() -> @admiral.CliApp {
         description="Verify generated language rule SKILL.md files match YAML sources.",
         options=[root_opt],
         run=Some(ctx => {
-          let root = ctx.get_string(root_opt).unwrap_or(".")
+          let root = @path.Path(ctx.get_string(root_opt).unwrap_or("."))
           run_check(root)
         }),
       ),
