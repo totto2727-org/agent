@@ -147,12 +147,3 @@ export const ReasonSchema = Schema.Trim.pipe(
 );
 export type Reason = typeof ReasonSchema.Type;
 ```
-
-### Narrowing over custom predicates
-
-For external data, accept `unknown` and decode at the boundary. Inside the program, prefer a union discriminant for decoded values, a property check for structural alternatives, and `typeof` or `instanceof` for primitive or class distinctions. Only introduce a custom guard when those checks cannot express the fact, and ensure any guard proves its full claim rather than checking only that a field exists.
-
-```ts
-const summarize = (review: Review): string =>
-  review.kind === "approved" ? "Approved" : `Changes requested (${review.reasons.length})`;
-```
