@@ -69,13 +69,14 @@ pub fn label(review : Review) -> String {
 
 ### Named arguments and parameter objects
 
-Up to two parameters may stay positional (use named arguments or an options object when you want order-independent calls or the two arguments are easily swapped). For three or more parameters, use named arguments, an options object, or a parameter struct so call sites stay explicit; represent optional parameters with default values, optional fields, or a builder (such as `bon` in Rust). Keep positional calls only when a measured hot path warrants them.
+Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
 
 ```moonbit
 pub fn copy_file(
   from~ : @path.Path,
   to~ : @path.Path,
   overwrite? : Bool = false,
+  mode? : Int,
 ) -> Unit {
   // ...
 }

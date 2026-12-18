@@ -64,20 +64,18 @@ pub fn label(review: &Review) -> &'static str {
 
 ### Named arguments and parameter objects
 
-Up to two parameters may stay positional (use named arguments or an options object when you want order-independent calls or the two arguments are easily swapped). For three or more parameters, use named arguments, an options object, or a parameter struct so call sites stay explicit; represent optional parameters with default values, optional fields, or a builder (such as `bon` in Rust). Keep positional calls only when a measured hot path warrants them.
+Matching Oxlint's default `max-params` limit of 3, up to three parameters may stay positional (use named arguments, an options object, or a builder even for three or fewer when you want order-independent calls or easily swapped arguments). For four or more parameters, use named arguments, an options object, or a builder (such as `#[bon::builder]` in Rust) so call sites stay explicit and optional parameters remain clear. Keep positional calls only when a measured hot path warrants them.
 
 ```rust
 use std::path::PathBuf;
 
-#[derive(bon::Builder)]
-pub struct CopyFileOptions {
-    pub from: PathBuf,
-    pub to: PathBuf,
-    #[builder(default)]
-    pub overwrite: bool,
-}
-
-pub fn copy_file(options: CopyFileOptions) -> std::io::Result<()> {
+#[bon::builder]
+pub fn copy_file(
+    from: PathBuf,
+    to: PathBuf,
+    #[builder(default)] overwrite: bool,
+    mode: Option<u32>,
+) -> std::io::Result<()> {
     // ...
 }
 ```
