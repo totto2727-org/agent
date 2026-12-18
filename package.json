@@ -2,11 +2,6 @@
   "name": "@totto2727/agent",
   "private": true,
   "type": "module",
-  "scripts": {
-    "gen:language-rules": "moon -C gen-language-rule run src -- generate --root ..",
-    "check:language-rules": "moon -C gen-language-rule run src -- check --root ..",
-    "test:language-rules": "moon -C gen-language-rule check --deny-warn && moon -C gen-language-rule test"
-  },
   "devDependencies": {
     "@totto2727/gitignore-patterns": "^0.1.0",
     "@totto2727/oxlint": "^0.2.0",
