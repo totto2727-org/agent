@@ -1,9 +1,9 @@
 import {
   "moonbitlang/async",
+  "moonbitlang/async/fs",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitlang/core/path",
-  "moonbitlang/x/fs",
   "moonbitlang/x/sys",
   "moonbitstack/moonyaml",
   "totto2727/admiral",
@@ -22,5 +22,3 @@ dev_build(
 supported_targets = "native"
 
 pkgtype(kind: "executable")
-
-warnings = "-29"

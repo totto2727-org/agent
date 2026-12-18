@@ -5,13 +5,12 @@ suberror GeneratorError {
 }
 
 ///|
-fn read_yaml_files(dir : @path.Path) -> Array[String] raise {
+async fn read_yaml_files(dir : @path.Path) -> Array[String] {
   let dir_str = dir.to_string()
-  if !@fs.path_exists(dir_str) {
+  if !@fs.exists(dir_str) {
     return []
   }
-  let entries = @fs.read_dir(dir_str)
-  let files = entries.filter(name => {
+  let files = @fs.readdir(dir_str).filter(name => {
     name.has_suffix(".yaml") || name.has_suffix(".yml")
   })
   files.sort_by((a, b) => a.lexical_compare(b))
@@ -37,43 +36,36 @@ fn[T : @json.FromJson + @garde.Validate] decode_and_validate(
 }
 
 ///|
-fn load_languages(source_dir : @path.Path) -> Array[LanguageConfig] raise {
+async fn load_languages(source_dir : @path.Path) -> Array[LanguageConfig] {
   let path = source_dir.join("languages.yaml").to_string()
-  let content = @fs.read_file_to_string(path)
+  let content = @fs.read_file(path).text()
   let parsed : LanguagesFile = decode_and_validate(content, path)
   parsed.languages
 }
 
 ///|
-fn load_shared_rules(
-  source_dir : @path.Path,
+fn validate_shared_rule(
+  rule : SharedRule,
+  path : String,
   languages : Array[LanguageConfig],
-) -> Array[SharedRule] raise {
-  let share_dir = source_dir.join("share")
-  let files = read_yaml_files(share_dir)
-  let valid_ids : Set[String] = Set([])
-  for lang in languages {
-    valid_ids.add(lang.id)
+  valid_ids : Set[String],
+) -> Unit raise {
+  if rule.specific is Some(specific) {
+    match specific.keys().find_first(key => !valid_ids.contains(key)) {
+      Some(key) =>
+        raise GeneratorError(
+          "Shared rule \{path} has unknown language key in specific: \{key}",
+        )
+      None => ()
+    }
   }
-  let rules : Array[SharedRule] = []
-  for file in files {
-    let path = share_dir.join(file).to_string()
-    let content = @fs.read_file_to_string(path)
-    let rule : SharedRule = decode_and_validate(content, path)
-    if rule.specific is Some(specific) {
-      for key in specific.keys() {
-        guard valid_ids.contains(key) else {
-          raise GeneratorError(
-            "Shared rule \{path} has unknown language key in specific: \{key}",
-          )
-        }
-      }
-    }
-    let has_shared_example = match rule.example {
-      Some(example) => !example.trim().is_empty()
-      None => false
-    }
-    for lang in languages {
+  let has_shared_example = match rule.example {
+    Some(example) => !example.trim().is_empty()
+    None => false
+  }
+  let missing_lang = languages
+    .iter()
+    .find_first(lang => {
       let has_specific = match rule.specific {
         Some(specific) =>
           match specific.get(lang.id) {
@@ -92,32 +84,120 @@ fn load_shared_rules(
           }
         None => false
       }
-      guard has_shared_example || has_specific else {
-        raise GeneratorError(
-          "Shared rule \{path} is missing a shared example or specific section for language: \{lang.id}",
-        )
-      }
-    }
-    rules.push(rule)
+      !(has_shared_example || has_specific)
+    })
+  match missing_lang {
+    Some(lang) =>
+      raise GeneratorError(
+        "Shared rule \{path} is missing a shared example or specific section for language: \{lang.id}",
+      )
+    None => ()
   }
-  rules
 }
 
 ///|
-fn load_specific_rules(
+async fn load_shared_rules(
+  source_dir : @path.Path,
+  languages : Array[LanguageConfig],
+) -> Array[SharedRule] {
+  let share_dir = source_dir.join("share")
+  let files = read_yaml_files(share_dir)
+  let valid_ids = Set::from_array(languages.map(lang => lang.id))
+  @async.all(
+    files.map(file => {
+      async fn() {
+        let path = share_dir.join(file).to_string()
+        let content = @fs.read_file(path).text()
+        let rule : SharedRule = decode_and_validate(content, path)
+        validate_shared_rule(rule, path, languages, valid_ids)
+        rule
+      }
+    }),
+  )
+}
+
+///|
+async fn load_specific_rules(
   source_dir : @path.Path,
   lang_id : String,
-) -> Array[SpecificRule] raise {
+) -> Array[SpecificRule] {
   let dir = source_dir.join("specific").join(lang_id)
   let files = read_yaml_files(dir)
-  let rules : Array[SpecificRule] = []
-  for file in files {
-    let path = dir.join(file).to_string()
-    let content = @fs.read_file_to_string(path)
-    let rule : SpecificRule = decode_and_validate(content, path)
-    rules.push(rule)
+  @async.all(
+    files.map(file => {
+      async fn() {
+        let path = dir.join(file).to_string()
+        let content = @fs.read_file(path).text()
+        let rule : SpecificRule = decode_and_validate(content, path)
+        rule
+      }
+    }),
+  )
+}
+
+///|
+fn fenced_code_lines(code_fence : String, example : String?) -> Array[String] {
+  match example {
+    Some(raw) => {
+      let code = raw.trim().to_owned()
+      if code.is_empty() {
+        []
+      } else {
+        ["", "```\{code_fence}", code, "```"]
+      }
+    }
+    None => []
   }
-  rules
+}
+
+///|
+fn render_shared_rule(
+  lang : LanguageConfig,
+  rule : SharedRule,
+) -> Array[String] {
+  let specific_lines = match rule.specific {
+    Some(specific) =>
+      match specific.get(lang.id) {
+        Some(section) => {
+          let body_lines = match section.body {
+            Some(body) => {
+              let text = body.trim().to_owned()
+              if text.is_empty() {
+                []
+              } else {
+                ["", text]
+              }
+            }
+            None => []
+          }
+          [..body_lines, ..fenced_code_lines(lang.code_fence, section.example)]
+        }
+        None => []
+      }
+    None => []
+  }
+  [
+    "",
+    "### \{rule.title.trim().to_owned()}",
+    "",
+    rule.body.trim().to_owned(),
+    ..fenced_code_lines(lang.code_fence, rule.example),
+    ..specific_lines,
+  ]
+}
+
+///|
+fn render_specific_rule(
+  lang : LanguageConfig,
+  rule : SpecificRule,
+) -> Array[String] {
+  [
+    "",
+    "### \{rule.title.trim().to_owned()}",
+    "",
+    rule.body.trim().to_owned(),
+    ..fenced_code_lines(lang.code_fence, rule.example),
+  ]
 }
 
 ///|
@@ -126,78 +206,33 @@ fn render_skill(
   shared_rules : Array[SharedRule],
   specific_rules : Array[SpecificRule],
 ) -> String {
-  let parts : Array[String] = []
-  parts.push("---")
-  parts.push("name: \{lang.skill_name}")
-  parts.push("description: \{lang.description.trim().to_owned()}")
-  parts.push("---")
-  parts.push("")
-  parts.push(
+  let header = [
+    "---",
+    "name: \{lang.skill_name}",
+    "description: \{lang.description.trim().to_owned()}",
+    "---",
+    "",
     "<!-- Generated by `vp run gen:language-rules`. Do not edit directly. -->",
-  )
-  parts.push("")
-  parts.push("# \{lang.display_name} rules")
-  parts.push("")
-  parts.push(lang.intro.trim().to_owned())
-  parts.push("")
-  parts.push("## Shared rules")
-  for rule in shared_rules {
-    parts.push("")
-    parts.push("### \{rule.title.trim().to_owned()}")
-    parts.push("")
-    parts.push(rule.body.trim().to_owned())
-    if rule.example is Some(example) {
-      let code = example.trim().to_owned()
-      if !code.is_empty() {
-        parts.push("")
-        parts.push("```\{lang.code_fence}")
-        parts.push(code)
-        parts.push("```")
-      }
-    }
-    if rule.specific is Some(specific) {
-      if specific.get(lang.id) is Some(section) {
-        if section.body is Some(body) {
-          let text = body.trim().to_owned()
-          if !text.is_empty() {
-            parts.push("")
-            parts.push(text)
-          }
-        }
-        if section.example is Some(example) {
-          let code = example.trim().to_owned()
-          if !code.is_empty() {
-            parts.push("")
-            parts.push("```\{lang.code_fence}")
-            parts.push(code)
-            parts.push("```")
-          }
-        }
-      }
-    }
+    "",
+    "# \{lang.display_name} rules",
+    "",
+    lang.intro.trim().to_owned(),
+    "",
+    "## Shared rules",
+  ]
+  let shared_lines = shared_rules
+    .map(rule => render_shared_rule(lang, rule))
+    .flatten()
+  let specific_lines = if specific_rules.is_empty() {
+    []
+  } else {
+    [
+      "",
+      "## \{lang.display_name}-specific rules",
+      ..specific_rules.map(rule => render_specific_rule(lang, rule)).flatten(),
+    ]
   }
-  if !specific_rules.is_empty() {
-    parts.push("")
-    parts.push("## \{lang.display_name}-specific rules")
-    for rule in specific_rules {
-      parts.push("")
-      parts.push("### \{rule.title.trim().to_owned()}")
-      parts.push("")
-      parts.push(rule.body.trim().to_owned())
-      match rule.example {
-        Some(example) => {
-          let code = example.trim().to_owned()
-          if !code.is_empty() {
-            parts.push("")
-            parts.push("```\{lang.code_fence}")
-            parts.push(code)
-            parts.push("```")
-          }
-        }
-        None => ()
-      }
-    }
-  }
+  let parts = [..header, ..shared_lines, ..specific_lines]
   parts.join("\n") + "\n"
 }
 
@@ -211,45 +246,53 @@ fn target_skill_dir(root : @path.Path, skill_name : String) -> @path.Path {
 }
 
 ///|
-fn run_generate(root : @path.Path) -> Unit raise {
+async fn run_generate(root : @path.Path) -> Unit {
   let source_dir = root.join("gen-language-rule")
   let languages = load_languages(source_dir)
   let shared = load_shared_rules(source_dir, languages)
-  for lang in languages {
-    let specific = load_specific_rules(source_dir, lang.id)
-    let rendered = render_skill(lang, shared, specific)
-    let dir = target_skill_dir(root, lang.skill_name)
-    let dir_str = dir.to_string()
-    if !@fs.path_exists(dir_str) {
-      @fs.create_dir(dir_str)
-    }
-    let output_path = dir.join("SKILL.md").to_string()
-    @fs.write_string_to_file(output_path, rendered)
-    println("Generated \{output_path}")
-  }
+  let generated_paths = @async.all(
+    languages.map(lang => {
+      async fn() {
+        let specific = load_specific_rules(source_dir, lang.id)
+        let rendered = render_skill(lang, shared, specific)
+        let dir = target_skill_dir(root, lang.skill_name)
+        @fs.mkdir(dir.to_string(), recursive=true, allow_exist=true)
+        let output_path = dir.join("SKILL.md").to_string()
+        @fs.write_file(output_path, rendered, create_mode=CreateOrTruncate)
+        output_path
+      }
+    }),
+  )
+  generated_paths.each(path => println("Generated \{path}"))
 }
 
 ///|
-fn run_check(root : @path.Path) -> Unit raise {
+async fn run_check(root : @path.Path) -> Unit {
   let source_dir = root.join("gen-language-rule")
   let languages = load_languages(source_dir)
   let shared = load_shared_rules(source_dir, languages)
-  let stale : Array[String] = []
-  for lang in languages {
-    let specific = load_specific_rules(source_dir, lang.id)
-    let expected = render_skill(lang, shared, specific)
-    let output_path = target_skill_dir(root, lang.skill_name)
-      .join("SKILL.md")
-      .to_string()
-    if !@fs.path_exists(output_path) {
-      stale.push("\{output_path} (missing)")
-    } else {
-      let actual = @fs.read_file_to_string(output_path)
-      if actual != expected {
-        stale.push("\{output_path} (out of date)")
+  let results = @async.all(
+    languages.map(lang => {
+      async fn() {
+        let specific = load_specific_rules(source_dir, lang.id)
+        let expected = render_skill(lang, shared, specific)
+        let output_path = target_skill_dir(root, lang.skill_name)
+          .join("SKILL.md")
+          .to_string()
+        if !@fs.exists(output_path) {
+          Some("\{output_path} (missing)")
+        } else {
+          let actual = @fs.read_file(output_path).text()
+          if actual != expected {
+            Some("\{output_path} (out of date)")
+          } else {
+            None
+          }
+        }
       }
-    }
-  }
+    }),
+  )
+  let stale = results.filter_map(item => item)
   guard stale.is_empty() else {
     let list = stale.join(", ")
     raise GeneratorError(
