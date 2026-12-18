@@ -16,4 +16,27 @@ export default defineConfig({
     // These distributed tools use their own runtimes and test suites.
     ignorePatterns: [...gitignorePatterns, ...(preset.ignorePatterns ?? []), ...standaloneScripts],
   },
+  run: {
+    tasks: {
+      check: {
+        command: "vp check",
+      },
+      ci: {
+        command: "",
+        dependsOn: ["w:check", "w:test"],
+      },
+      fix: {
+        command: "vp check --fix",
+      },
+      "w:check": {
+        command: "vp run -r check",
+      },
+      "w:generate": {
+        command: "vp run -r generate",
+      },
+      "w:test": {
+        command: "vp run -r test",
+      },
+    },
+  },
 });
