@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "totto2727-external-information",
-  "description": "Monid/TinyFish research, cost-aware Cloudflare AI inference and typed Decision Models, plus OpenConnector for Projektor, Context7, Browser Run, and GitHub.",
+  "description": "Monid/TinyFish web research, Cloudflare AI inference and typed Decision Models, plus direct auth-proxy workflows for Projektor, Context7, and Cloudflare Browser Run.",
   "version": "0.4.0",
   "author": {
     "name": "totto2727",
