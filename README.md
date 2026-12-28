@@ -33,11 +33,11 @@ Replace `totto2727-documentation` with another package listed below. Omit `--all
 
 ## Plugin and skill map
 
-For Japanese HTML reports, use [`visual-explainer-ja`](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) with the [Visual Explainer renderer](https://github.com/nicobailon/visual-explainer). Use [Diagram Design](https://github.com/cathrynlavery/diagram-design) for complex figures. Orca and the oo CLI supply their own skills.
+For Japanese HTML reports, use [`visual-explainer-ja`](plugins/totto2727-documentation/skills/visual-explainer-ja/SKILL.md) with the [Visual Explainer renderer](https://github.com/nicobailon/visual-explainer). Use [Diagram Design](https://github.com/cathrynlavery/diagram-design) for complex figures. Orca supplies its own skills.
 
 **Refers to** lists other skills in this repository linked or explicitly named in a skill or its reference material. These are reading paths, not automatic install dependencies. A cross-plugin link has a source fallback, so you can install a plugin alone.
 The [`totto2727-setup` skill](plugins/totto2727-tools/skills/totto2727-setup/SKILL.md) uses the Skills CLI to select skills for a purpose and lists external sources with their installation conditions. The [Oxlint library](https://github.com/totto2727-org/oxlint) owns its diagnostic guide. Installing a skill does not install the npm package or enable a preset.
-External tools are separate: the OpenConnector workflows use the configured `oo` CLI, Monid workflows use the Monid CLI, and hosted inference needs Cloudflare credentials. The mechanical documentation checks run locally. Only their optional semantic evaluation needs a configured inference service.
+External tools are separate: Projektor, Context7, Cloudflare Browser Run, and Monid workflows route HTTPS or native CLI calls through `with-auth-proxy`, and hosted inference needs Cloudflare credentials. The mechanical documentation checks run locally. Only their optional semantic evaluation needs a configured inference service.
 
 ### [totto2727-documentation](plugins/totto2727-documentation/plugin.json)
 
@@ -54,7 +54,7 @@ Developer documentation, artifact templates, documentation quality checks, and s
 
 ### [totto2727-external-information](plugins/totto2727-external-information/plugin.json)
 
-Monid/TinyFish research, cost-aware Cloudflare AI inference and typed Decision Models, plus OpenConnector for Projektor, Context7, Browser Run, and GitHub.
+Monid/TinyFish web research, Cloudflare AI inference and typed Decision Models, plus direct auth-proxy workflows for Projektor, Context7, and Cloudflare Browser Run.
 
 | Skill                                                                                   | Refers to                                       |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
